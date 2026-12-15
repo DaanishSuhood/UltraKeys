@@ -1,9 +1,9 @@
 # UltraKeys
 
-Windows automation: a text expander, auto-correct, hotkeys, popup menus,
+Windows automation: a text expander, auto-correct, auto-complete, hotkeys, popup menus,
 clipboard history and mouse gestures. It runs from the tray. Built with AutoHotkey v2.
 
-*Last updated: 2026-12-15 (1.1.0)*
+*Last updated: 2026-12-15 (1.2.0)*
 
 ## Features
 
@@ -11,6 +11,7 @@ clipboard history and mouse gestures. It runs from the tray. Built with AutoHotk
 |---|---|---|
 | Text Expander | Type an abbreviation anywhere and it turns into text, or runs any action. Variables cover the date and time, the clipboard, the selected text and where the caret ends up. `{Enter}`, `{Tab}` and other keys can be pressed in the middle of the text. Snippets that share an abbreviation show a list to pick from. | `btw`, `;date`, `;time`, `;mail` |
 | Auto-correct | Fixes typos from a list as you type, on whole words. A typo in small letters also catches it Capitalised or in CAPITALS, and the fix follows. It comes with a list of about 130 common English misspellings to edit or clear. | `teh` → `the` |
+| Auto-complete | Offers words in a small list under the caret after a few letters, from the words you type often and about 1,000 common English ones. `Ctrl+↓` and `Ctrl+↑` move through the list, and Esc hides it. Off by default. | Turn it on in settings; `Tab` inserts |
 | Inline calculator | Type a sum between two `=` signs anywhere and it turns into the answer. It handles `+ - * /`, `^` for powers, brackets and `%`. | `=12*7=` → `84` |
 | Fill-in templates | Text with boxes, choice lists, dates and optional sections. When it's inserted, a small form at the caret asks for them first. | `;reply` |
 | Shortcuts | Hotkeys that run programs, open files, folders and web pages, insert text, send keys or act on the active window. | `Ctrl+Alt+N` Notepad, `Ctrl+Alt+T` always on top, `Ctrl+Alt+G` search the web for the selection |
@@ -26,8 +27,22 @@ some programs. You name the programs by exe name or by words from their window t
 list of programs where UltraKeys stays out of the way completely, such as games. Settings > Auto-correct has its
 own list for programs where typos and sums are left alone, such as code editors.
 
+Auto-complete has its own list too, which starts with terminals, code editors and password managers.
+
 You can change all of these in the settings window. Double-click the tray icon to open it. Changes are saved
 and take effect as soon as you make them.
+
+## What auto-complete learns
+
+Learned words are kept in `words.json` on your PC, and exports and backups leave them out. A word is learned only if:
+
+- it is made of letters (with `'` or `-` inside), at least four of them, and you end it with a space;
+- it isn't in a password box, or anywhere UltraKeys can't tell whether it is one;
+- the program isn't on auto-complete's list.
+
+So nothing with digits or symbols is kept, nor anything you end with Tab or Enter. A word is offered once you have
+typed it twice. Settings > Auto-complete lists every learned word. You can delete words there, forget them all, or turn
+learning off and keep the suggestions.
 
 ## Actions
 
@@ -77,7 +92,7 @@ on its own. Either copy checks for updates when it starts, and you can check fro
 updates). Downloads are checked against the release's `SHA256SUMS.txt`.
 
 Your setup is saved in `%APPDATA%\UltraKeys\config.json`. Settings > General can export and import it, and restore
-one of the daily copies in the `backups` folder beside it. The statistics are kept separately in `stats.json`. If a
+one of the daily copies in the `backups` folder beside it. The statistics are kept separately in `stats.json`, and learned words in `words.json`. If a
 `config.json` sits next to `UltraKeys.exe`, UltraKeys uses that file instead, which makes a USB-stick copy possible.
 
 ## Build

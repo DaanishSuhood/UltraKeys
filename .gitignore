@@ -10,6 +10,8 @@ clipboard.json
 clipboard.json.tmp
 stats.json
 stats.json.tmp
+words.json
+words.json.tmp
 backups/
 
 # OS / editor

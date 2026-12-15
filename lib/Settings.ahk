@@ -35,9 +35,9 @@ SettingsBuild() {
     g.OnEvent("Escape", (*) => SettingsClose())
     SetGui := g
 
-    tabs := g.AddTab3("vTabs x10 y10 w770 h480", ["Text Expander", "Auto-correct", "Shortcuts", "Menu", "Gestures",
-        "Clipboard", "Statistics", "General"])
-    tabs.OnEvent("Change", (*) => tabs.Text = "Statistics" && StatsFill())
+    tabs := g.AddTab3("vTabs x10 y10 w770 h480", ["Text Expander", "Auto-correct", "Auto-complete", "Shortcuts", "Menu",
+        "Gestures", "Clipboard", "Statistics", "General"])
+    tabs.OnEvent("Change", (*) => (tabs.Text = "Statistics" && StatsFill(), tabs.Text = "Auto-complete" && ComFill()))
 
     ; --- Text Expander ------------------------------------------------------
     tabs.UseTab(1)
@@ -53,13 +53,17 @@ SettingsBuild() {
     tabs.UseTab(2)
     AutoTabBuild(g)
 
-    ; --- Shortcuts -----------------------------------------------------------
+    ; --- Auto-complete (lib\Complete.ahk) ------------------------------------------
     tabs.UseTab(3)
+    ComTabBuild(g)
+
+    ; --- Shortcuts -----------------------------------------------------------
+    tabs.UseTab(4)
     g.AddText("x25 y45 w630", "Hotkeys that run programs, open files, folders and web pages, insert text, send keys or act on windows.")
     ListTab(g, "shortcuts", 70, 400, ["Hotkey", "Name", "Action", "Works in"], [110, 150, 255, 90])
 
     ; --- Menu ------------------------------------------------------------------
-    tabs.UseTab(4)
+    tabs.UseTab(5)
     g.AddText("x25 y48", "Menu:")
     g.AddDropDownList("vMenuPick x80 y45 w180 AltSubmit").OnEvent("Change", (*) => MenuPicked())
     g.AddButton("x270 y44 w70", "New...").OnEvent("Click", (*) => MenuNew())
@@ -76,7 +80,7 @@ SettingsBuild() {
     g.AddButton("x715 y275 w50", "▼").OnEvent("Click", (*) => MenuMove(1))
 
     ; --- Gestures --------------------------------------------------------------
-    tabs.UseTab(5)
+    tabs.UseTab(6)
     g.AddCheckbox("vGestEnabled x25 y47", "Turn on mouse gestures").OnEvent("Click", (*) => SettingsSave())
     g.AddText("x220 y48", "Draw with the:")
     g.AddDropDownList("vGestButton x305 y44 w170 AltSubmit", GestureButtonNames).OnEvent("Change", (*) => SettingsSave())
@@ -86,7 +90,7 @@ SettingsBuild() {
     ListTab(g, "gestures", 135, 335, ["Gesture", "Name", "Action", "Works in"], [100, 150, 265, 85])
 
     ; --- Clipboard ------------------------------------------------------------
-    tabs.UseTab(6)
+    tabs.UseTab(7)
     g.AddCheckbox("vClipEnabled x25 y47", "Keep a history of what I copy").OnEvent("Click", (*) => SettingsSave())
     g.AddText("x25 y80", "Show it with:")
     HotkeyField(g, "ClipHotkey", 140, 77)
@@ -106,11 +110,11 @@ SettingsBuild() {
         . "anything copied while UltraKeys is paused.")
 
     ; --- Statistics (lib\Stats.ahk) -------------------------------------------------
-    tabs.UseTab(7)
+    tabs.UseTab(8)
     StatsTabBuild(g)
 
     ; --- General ----------------------------------------------------------------
-    tabs.UseTab(8)
+    tabs.UseTab(9)
     g.AddCheckbox("vStartup x25 y47", "Start UltraKeys when I sign in to Windows").OnEvent("Click", (*) => SetStartup(SetGui["Startup"].Value))
     g.AddText("x25 y82", "Insert text by:")
     g.AddDropDownList("vInsertMode x140 y79 w320 AltSubmit", InsertModeNames).OnEvent("Change", (*) => SettingsSave())
@@ -196,6 +200,7 @@ SettingsLoad() {
     g["BackupEnabled"].Value := Setting("backupEnabled")
     g["BackupKeep"].Value := Setting("backupKeep")
     AutoTabLoad()
+    ComTabLoad()
     StatsFill()
     g["DataPath"].Text := "Saved in " CfgPath (CfgDir = A_ScriptDir ? "  (portable: beside UltraKeys)" : "")
     SettingsSyncGeneral()
@@ -241,6 +246,7 @@ SettingsSave(*) {
     n := g["BackupKeep"].Value
     st["backupKeep"] := IsInteger(n) ? Min(Max(Integer(n), 1), 365) : 14
     AutoTabSave(st)
+    ComTabSave(st)
     persist := g["ClipPersist"].Value
     if persist != st["clipPersist"] {
         st["clipPersist"] := persist

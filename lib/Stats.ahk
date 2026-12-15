@@ -9,6 +9,7 @@
 ;   items    {id: {count, saved, last}}    saved: characters, last: yyyyMMddHHmmss
 ;   typos    {typo: count}
 ;   calc     count
+;   complete {count, saved}                suggested words taken (lib\Complete.ahk)
 ; Written a little after a change and when UltraKeys exits. Items deleted from
 ; the setup drop out the next time it is written.
 
@@ -30,6 +31,8 @@ StatsLoad() {
             Stats[k] := Map()
     if !Stats.Has("calc") || !IsInteger(Stats["calc"])
         Stats["calc"] := 0
+    if !Stats.Has("complete") || !(Stats["complete"] is Map)
+        Stats["complete"] := Map()
 }
 
 ; An item was used; saved is the typing it spared (text snippets).
@@ -62,6 +65,16 @@ StatsCalc() {
     StatsChanged()
 }
 
+; A suggested word was taken; saved is the rest of it, less the key that took it.
+StatsComplete(saved) {
+    if !Stats.Count
+        return
+    c := Stats["complete"]
+    c["count"] := StatsNum(c, "count") + 1
+    c["saved"] := StatsNum(c, "saved") + Max(0, saved)
+    StatsChanged()
+}
+
 StatsNum(m, key) => m.Has(key) && IsInteger(m[key]) ? Integer(m[key]) : 0
 
 StatsChanged() {
@@ -90,12 +103,7 @@ StatsSave() {
             typos[t["typo"]] := Stats["typos"][t["typo"]]
     Stats["typos"] := typos
     try {
-        DirCreate(CfgDir)
-        tmp := StatsPath() ".tmp"
-        if FileExist(tmp)
-            FileDelete(tmp)
-        FileAppend(JsonDump(Stats), tmp, "UTF-8-RAW")
-        FileMove(tmp, StatsPath(), true)
+        WriteWhole(StatsPath(), JsonDump(Stats))
         StatsDirty := false
     }
 }
@@ -103,7 +111,7 @@ StatsSave() {
 StatsReset() {
     global Stats := Map(), StatsDirty := true
     Stats["since"] := A_Now
-    Stats["items"] := Map(), Stats["typos"] := Map(), Stats["calc"] := 0
+    Stats["items"] := Map(), Stats["typos"] := Map(), Stats["calc"] := 0, Stats["complete"] := Map()
     StatsSave()
 }
 
@@ -203,9 +211,11 @@ StatsFill() {
     lv.Opt("+Redraw")
 
     calc := Stats.Count ? Stats["calc"] : 0
+    comp := Stats.Get("complete", Map())
     SetGui["StatsSummary"].Text := "Since " FormatTime(Stats.Get("since", A_Now), "d MMMM yyyy") ": "
         . Plural(uses, "use") " of your snippets, shortcuts, menus and gestures, saving about "
-        . Plural(saved, "keystroke") ".`n" Plural(fixes, "typo") " fixed and " Plural(calc, "sum") " worked out."
+        . Plural(saved, "keystroke") ".`n" Plural(fixes, "typo") " fixed and " Plural(calc, "sum") " worked out. "
+        . Plural(StatsNum(comp, "count"), "suggested word") " taken, saving about " Plural(StatsNum(comp, "saved"), "keystroke") "."
     SetGui["StatsUnused"].Value := StatsShowUnused
 }
 

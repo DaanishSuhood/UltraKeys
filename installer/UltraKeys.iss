@@ -6,7 +6,7 @@
 #endif
 #define AppName "UltraKeys"
 #define AppExe "UltraKeys.exe"
-#define AppDescription "Text expander, hotkeys, popup menu, clipboard history and mouse gestures"
+#define AppDescription "Text expander, auto-complete, hotkeys, popup menu, clipboard history and mouse gestures"
 
 [Setup]
 ; Never change AppId: it is how later versions find and upgrade this install, and UltraKeys.ahk reads

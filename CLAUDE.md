@@ -1,6 +1,6 @@
 # UltraKeys
 
-Windows automation tray app in AutoHotkey v2. Its features are a text expander, auto-correct, an inline
+Windows automation tray app in AutoHotkey v2. Its features are a text expander, auto-correct, auto-complete, an inline
 calculator, shortcuts (hotkeys), popup menus, clipboard history, a snippet search list, mouse gestures, usage
 statistics and daily backups. Every item can be limited to (or kept out of) chosen programs. `UltraKeys.ahk`
 holds the version, global state and start-up. Each feature lives in `lib\`.
@@ -13,7 +13,9 @@ holds the version, global state and start-up. Each feature lives in `lib\`.
 | `lib\FillIn.ahk` | Fill-in templates: field parsing, the form, placeholders, the editor's Add field menu. |
 | `lib\Bindings.ahk` | Registers hotstrings and hotkeys under per-rule HotIf criteria; app matching (`AppMatch`, `ItemAllowedIn`). |
 | `lib\AutoCorrect.ahk` | The typo list: hotstrings (one per case), the starter list `CommonTypos`, the Auto-correct tab. |
-| `lib\Calc.ahk` | Inline calculator: the visible InputHook, the trigger rules, a small expression parser. |
+| `lib\Typing.ahk` | The one visible InputHook. Passes characters, caret keys and clicks to the calculator and auto-complete. |
+| `lib\Calc.ahk` | Inline calculator: the trigger rules, a small expression parser. |
+| `lib\Complete.ahk` | Auto-complete: learning (`words.json`), matching, the list at the caret, password and caret lookup, its tab, the starter words. |
 | `lib\Stats.ahk` | Usage counts in `stats.json`, by item id; the Statistics tab. |
 | `lib\Backup.ahk` | Daily copies of `config.json` in `backups\`, pruning, restore. |
 | `lib\ClipHistory.ahk` | Clipboard history (text, images, files, pins, saving) and both pickers' item lists. |
@@ -92,10 +94,21 @@ Only the hooks above it (`UpdBusyWith`, `UpdLock`, `UpdStatus`) are UltraKeys' o
   `AutoAllowed`, which adds the `autoExcluded` programs to `BindingAllowed`.
 - A config file without `autocorrect` (from 1.0) gets `CommonTypos()`; an empty list stays empty. Import adds
   typos only when the file has its own list, so an old export can't bring back typos the user deleted.
-- The calculator's InputHook uses `I1`, so UltraKeys' own sends never reach it but a test driver at `SendLevel 1`
-  does. Arrows, Enter, Tab, Esc, Delete, a left click, a control character or another window clear what it has
-  seen, so its backspaces can't land on other text. Whole numbers stay 64-bit integers while they fit
+- The InputHook uses `I1`, so UltraKeys' own sends never reach it but a test driver at `SendLevel 1`
+  does. Arrows, Enter, Tab, Esc, Delete, a left click, a control character or another window clear what the
+  calculator has seen, so its backspaces can't land on other text. Whole numbers stay 64-bit integers while they fit
   (`_CalcOp`); past 18 digits they are floats.
+- Auto-complete sees everything typed, so what it keeps is narrow on purpose (the rules are at the top of
+  `lib\Complete.ahk` and in the README): off by default, plain words ended by a space only, never from password boxes.
+  `ComSecret` answers yes when it can't tell. Don't loosen these, and keep the README's list in step.
+- `ComSecret` asks UI Automation each time and caches nothing, because a page can move the focus without a key or a
+  click. Browsers only build that information once asked, so `ComWake` asks on the first letter in a window.
+- The list takes Tab, Ctrl+Down, Ctrl+Up and Esc only while it is up (`ComKeysOn`). Plain Down and Up are never taken:
+  browsers' own address bar lists need them. After a whole word (`ComIsWord`) nothing is highlighted and Tab isn't
+  taken, so Tab in a form still moves on. `ComWhole` holds words for that check only; keep out fragments people
+  type on the way to a longer word, such as "gov".
+- With no caret position there is no list, rather than a list in the wrong place that still takes Tab.
+- `completeExcluded` defaults use exe names with `.exe`, because entries also match window titles.
 - Backups skip a day when `config.json` is the same as the newest copy, so `backupKeep` counts versions, not days.
   A restore first copies the current file to `backups\before-restore-....json`, which pruning leaves alone.
 - Running a second copy posts `UltraKeys.ShowSettings` to the first copy and exits.
@@ -107,7 +120,8 @@ Only the hooks above it (`UpdBusyWith`, `UpdLock`, `UpdStatus`) are UltraKeys' o
 Don't send synthetic keys or clicks, and don't grab the screen: the user keeps working while tests run. Copy the
 script to a scratch folder. In the copy, point `CfgDir` at the copy and change `Show()` to `Show("NA")`. Call
 `Suspend(true)` after `ApplyBindings()` and replace `UpdCheck(false)` with an `#Include` of a test file that checks
-functions and captures windows with PrintWindow.
+functions and captures windows with PrintWindow. Leave `TypingInit()` out and stub `Hotkey`, `Send` and `SendText` in
+`lib\Complete.ahk`, or the copy reacts to what the user is typing.
 
 For screenshots, show the window on-screen but invisible: `Opt("+E0x20")` (clicks pass through),
 `WinSetTransparent(1)`, then `Show("NA x100 y100")`. A window placed off-screen captures some tabs' static text
@@ -122,11 +136,10 @@ never uses the mouse. Gestures and screen-edge menus need real mouse movement, s
 ## Roadmap
 
 Released: 1.0.0 (the five modules, works-in rules and fill-in templates); 1.1.0 (auto-correct, inline
-calculator, usage statistics, daily backups). Still to come, each its own release:
+calculator, usage statistics, daily backups); 1.2.0 (auto-complete that learns). Still to come, each its own release:
 
 | Version | What |
 |---|---|
-| 1.2 | Auto-complete: word suggestions as you type, learning from what the user types |
 | 1.3 | Macro recorder: record keys and mouse, play them back, edit the steps |
 
 Each release: the scratch checks, screenshots of anything new, a working build, then hand tests (or the typing test

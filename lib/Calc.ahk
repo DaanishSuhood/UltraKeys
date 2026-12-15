@@ -1,47 +1,32 @@
 ; ============================================================================
 ;  Inline calculator: =12*7= turns into 84
 ; ============================================================================
-; Hotstrings can't match a pattern, so a visible InputHook watches what is
-; typed and keeps the last few characters. When an "=" closes "=<sum>=", the
-; sum is worked out and the whole thing is replaced by the answer.
+; Hotstrings can't match a pattern, so the typing watcher (lib\Typing.ahk) hands
+; over what is typed and the last few characters are kept here. When an "="
+; closes "=<sum>=", the sum is worked out and the whole thing is replaced by
+; the answer.
 ;
 ; Rules that keep it out of the way: no spaces inside; the first "=" must not
 ; follow a letter, digit, "_", "=" or a closing bracket (so a=1+2= in code stays);
 ; the sum needs at least one operation (so =5= stays). Anything that may move
 ; the caret - arrows, Enter, Tab, a click, another window, a paste - forgets
 ; what was typed, so the backspaces never land somewhere else.
-;
-; The hook ignores what UltraKeys itself sends (I1): its own text never
-; counts, while a test driver with SendLevel 1 does, as for hotstrings.
 
-CalcBuf := "", CalcWin := 0, CalcHook := ""
-
-CalcInit() {
-    global CalcHook
-    ih := InputHook("V I1 L0")
-    ih.OnChar := CalcChar
-    ih.OnKeyDown := CalcKey
-    ih.KeyOpt("{Left}{Right}{Up}{Down}{Home}{End}{PgUp}{PgDn}{Delete}{Enter}{NumpadEnter}{Tab}{Escape}{Backspace}", "N")
-    ih.Start()
-    CalcHook := ih
-    ; A click can move the caret. The ~ lets the click through untouched.
-    HotIf()
-    Hotkey("~*LButton", (*) => CalcReset(), "On S")
-}
+CalcBuf := "", CalcWin := 0
 
 CalcReset() {
     global CalcBuf := ""
 }
 
-CalcKey(ih, vk, sc) {
+CalcKey(key) {
     global CalcBuf
-    if GetKeyName(Format("vk{:x}", vk)) = "Backspace"
+    if key = "Backspace"
         CalcBuf := SubStr(CalcBuf, 1, -1)
     else
         CalcBuf := ""
 }
 
-CalcChar(ih, ch) {
+CalcChar(ch) {
     global CalcBuf, CalcWin
     if A_IsSuspended || !Setting("calcEnabled") {
         CalcBuf := ""

@@ -10,7 +10,7 @@ Persistent
 ; below, publish.ps1 names the installer from it, and the update check compares
 ; it with the latest GitHub release. Keep it directly above the Let line.
 AppName := "UltraKeys"
-AppVersion := "1.1.0"
+AppVersion := "1.2.0"
 ;@Ahk2Exe-Let U_version = %A_PriorLine~U)^(.+"){1}(.+)".*$~$2%
 ;@Ahk2Exe-SetVersion %U_version%
 
@@ -59,7 +59,9 @@ WM_ULTRAKEYS_SHOW := DllCall("RegisterWindowMessage", "Str", "UltraKeys.ShowSett
 #Include lib\FillIn.ahk
 #Include lib\Bindings.ahk
 #Include lib\AutoCorrect.ahk
+#Include lib\Typing.ahk
 #Include lib\Calc.ahk
+#Include lib\Complete.ahk
 #Include lib\Stats.ahk
 #Include lib\Backup.ahk
 #Include lib\ClipHistory.ahk
@@ -81,10 +83,11 @@ OnMessage(WM_ULTRAKEYS_SHOW, (*) => (ShowSettings(), 0))
 OnMessage(0x0201, GesturePadMsg)     ; WM_LBUTTONDOWN
 LoadConfig()
 StatsLoad()
+ComLoad()
 BuildTray()
 ClipInit()
 ApplyBindings()
-CalcInit()
+TypingInit()
 BackupInit()
 OnExit(AppExit)
 
@@ -174,4 +177,5 @@ SetStartup(on) {
 AppExit(*) {
     ClipSave()
     StatsSave()
+    ComSave()
 }

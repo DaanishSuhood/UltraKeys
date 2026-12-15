@@ -50,6 +50,7 @@ ApplyBindings() {
         }
     }
     AutoCorrectBind()
+    ComBind()
 
     for sc in Cfg["shortcuts"] {
         if sc.Get("enabled", 1) && sc.Get("hotkey", "") != ""
@@ -163,6 +164,8 @@ BindingAllowed(*) {
 ; --- What fires ----------------------------------------------------------------
 
 ExpandHotstring(grp, *) {
+    ; What was typed is about to be replaced, so there is no word to finish.
+    ComReset()
     end := A_EndChar
     ; Kept text: the ending key was not held back, so it is not added again.
     if grp[1].Get("keepTyped", 0)

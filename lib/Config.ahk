@@ -36,6 +36,12 @@ DefaultSettings() => Map(
     "autocorrectEnabled", 1,
     "calcEnabled", 1,
     "autoExcluded", "",
+    "completeEnabled", 0,
+    "completeLearn", 1,
+    "completeCommon", 1,
+    "completeMin", 3,
+    "completeKey", "Tab",
+    "completeExcluded", ComDefaultExcluded,
     "backupEnabled", 1,
     "backupKeep", 14
 )
@@ -239,14 +245,18 @@ NormalizeItems(kind, list) {
 }
 
 ; Written to a temp file and moved over, so a crash mid-write never leaves half a file.
+WriteWhole(path, text) {
+    DirCreate(CfgDir)
+    tmp := path ".tmp"
+    if FileExist(tmp)
+        FileDelete(tmp)
+    FileAppend(text, tmp, "UTF-8-RAW")
+    FileMove(tmp, path, true)
+}
+
 SaveConfig() {
     try {
-        DirCreate(CfgDir)
-        tmp := CfgPath ".tmp"
-        if FileExist(tmp)
-            FileDelete(tmp)
-        FileAppend(JsonDump(Cfg), tmp, "UTF-8-RAW")
-        FileMove(tmp, CfgPath, true)
+        WriteWhole(CfgPath, JsonDump(Cfg))
     } catch as err {
         MsgBox("Could not save " CfgPath ":`n" err.Message, AppName, "IconX")
         return false
