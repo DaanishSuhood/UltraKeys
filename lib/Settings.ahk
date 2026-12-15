@@ -35,7 +35,9 @@ SettingsBuild() {
     g.OnEvent("Escape", (*) => SettingsClose())
     SetGui := g
 
-    tabs := g.AddTab3("vTabs x10 y10 w770 h480", ["Text Expander", "Shortcuts", "Menu", "Gestures", "Clipboard", "General"])
+    tabs := g.AddTab3("vTabs x10 y10 w770 h480", ["Text Expander", "Auto-correct", "Shortcuts", "Menu", "Gestures",
+        "Clipboard", "Statistics", "General"])
+    tabs.OnEvent("Change", (*) => tabs.Text = "Statistics" && StatsFill())
 
     ; --- Text Expander ------------------------------------------------------
     tabs.UseTab(1)
@@ -47,13 +49,17 @@ SettingsBuild() {
     g.AddText("vSnipCount x295 y73 w300 cGray", "")
     ListTab(g, "snippets", 100, 370, ["Abbreviation", "Does", "Options", "Works in"], [105, 285, 125, 90])
 
-    ; --- Shortcuts -----------------------------------------------------------
+    ; --- Auto-correct and the calculator (lib\AutoCorrect.ahk) -----------------
     tabs.UseTab(2)
+    AutoTabBuild(g)
+
+    ; --- Shortcuts -----------------------------------------------------------
+    tabs.UseTab(3)
     g.AddText("x25 y45 w630", "Hotkeys that run programs, open files, folders and web pages, insert text, send keys or act on windows.")
     ListTab(g, "shortcuts", 70, 400, ["Hotkey", "Name", "Action", "Works in"], [110, 150, 255, 90])
 
     ; --- Menu ------------------------------------------------------------------
-    tabs.UseTab(3)
+    tabs.UseTab(4)
     g.AddText("x25 y48", "Menu:")
     g.AddDropDownList("vMenuPick x80 y45 w180 AltSubmit").OnEvent("Change", (*) => MenuPicked())
     g.AddButton("x270 y44 w70", "New...").OnEvent("Click", (*) => MenuNew())
@@ -70,7 +76,7 @@ SettingsBuild() {
     g.AddButton("x715 y275 w50", "▼").OnEvent("Click", (*) => MenuMove(1))
 
     ; --- Gestures --------------------------------------------------------------
-    tabs.UseTab(4)
+    tabs.UseTab(5)
     g.AddCheckbox("vGestEnabled x25 y47", "Turn on mouse gestures").OnEvent("Click", (*) => SettingsSave())
     g.AddText("x220 y48", "Draw with the:")
     g.AddDropDownList("vGestButton x305 y44 w170 AltSubmit", GestureButtonNames).OnEvent("Change", (*) => SettingsSave())
@@ -80,7 +86,7 @@ SettingsBuild() {
     ListTab(g, "gestures", 135, 335, ["Gesture", "Name", "Action", "Works in"], [100, 150, 265, 85])
 
     ; --- Clipboard ------------------------------------------------------------
-    tabs.UseTab(5)
+    tabs.UseTab(6)
     g.AddCheckbox("vClipEnabled x25 y47", "Keep a history of what I copy").OnEvent("Click", (*) => SettingsSave())
     g.AddText("x25 y80", "Show it with:")
     HotkeyField(g, "ClipHotkey", 140, 77)
@@ -99,8 +105,12 @@ SettingsBuild() {
         . "for good, Ctrl+Del removes, Esc closes.`nCopies that password managers mark as private are never recorded, nor is "
         . "anything copied while UltraKeys is paused.")
 
+    ; --- Statistics (lib\Stats.ahk) -------------------------------------------------
+    tabs.UseTab(7)
+    StatsTabBuild(g)
+
     ; --- General ----------------------------------------------------------------
-    tabs.UseTab(6)
+    tabs.UseTab(8)
     g.AddCheckbox("vStartup x25 y47", "Start UltraKeys when I sign in to Windows").OnEvent("Click", (*) => SetStartup(SetGui["Startup"].Value))
     g.AddText("x25 y82", "Insert text by:")
     g.AddDropDownList("vInsertMode x140 y79 w320 AltSubmit", InsertModeNames).OnEvent("Change", (*) => SettingsSave())
@@ -111,13 +121,18 @@ SettingsBuild() {
     g.AddButton("x635 y169 w130", "Add a running one...").OnEvent("Click",
         (*) => RunningProgramsMenu((name) => (AppendApp(SetGui["Excluded"], name), SettingsSave())))
 
-    g.AddGroupBox("x25 y215 w740 h95", "Your setup")
+    g.AddGroupBox("x25 y215 w740 h130", "Your setup")
     g.AddText("vDataPath x40 y240 w710", "")
-    g.AddButton("x40 y268 w110", "Open folder").OnEvent("Click", (*) => Run(CfgDir))
-    g.AddButton("x158 y268 w110", "Export...").OnEvent("Click", (*) => ExportConfig())
-    g.AddButton("x276 y268 w110", "Import...").OnEvent("Click", (*) => ImportConfig())
+    g.AddCheckbox("vBackupEnabled x40 y268", "Back it up once a day, keeping the last").OnEvent("Click", (*) => SettingsSave())
+    g.AddEdit("vBackupKeep x283 y265 w55 Number").OnEvent("Change", (*) => SettingsSaveSoon())
+    g.AddUpDown("Range1-365", 14)
+    g.AddText("x346 y268 w400", "copies that differ (in the backups folder)")
+    g.AddButton("x40 y303 w110", "Open folder").OnEvent("Click", (*) => Run(CfgDir))
+    g.AddButton("x158 y303 w110", "Export...").OnEvent("Click", (*) => ExportConfig())
+    g.AddButton("x276 y303 w110", "Import...").OnEvent("Click", (*) => ImportConfig())
+    g.AddButton("x394 y303 w140", "Restore a backup...").OnEvent("Click", (*) => BackupRestore())
 
-    g.AddLink("x25 y330 w740", AppName " " AppVersion " · "
+    g.AddLink("x25 y365 w740", AppName " " AppVersion " · "
         . '<a href="https://github.com/' AppRepo '">github.com/' AppRepo '</a>')
 
     tabs.UseTab()
@@ -178,6 +193,10 @@ SettingsLoad() {
     g["Gest8"].Value := Setting("gesture8")
     g["InsertMode"].Value := IndexOf(InsertModes, Setting("insertMode"), 1)
     g["Excluded"].Value := Setting("excluded")
+    g["BackupEnabled"].Value := Setting("backupEnabled")
+    g["BackupKeep"].Value := Setting("backupKeep")
+    AutoTabLoad()
+    StatsFill()
     g["DataPath"].Text := "Saved in " CfgPath (CfgDir = A_ScriptDir ? "  (portable: beside UltraKeys)" : "")
     SettingsSyncGeneral()
     SettingsStatus()
@@ -218,6 +237,10 @@ SettingsSave(*) {
     st["gesture8"] := g["Gest8"].Value
     st["insertMode"] := InsertModes[g["InsertMode"].Value]
     st["excluded"] := Trim(g["Excluded"].Value)
+    st["backupEnabled"] := g["BackupEnabled"].Value
+    n := g["BackupKeep"].Value
+    st["backupKeep"] := IsInteger(n) ? Min(Max(Integer(n), 1), 365) : 14
+    AutoTabSave(st)
     persist := g["ClipPersist"].Value
     if persist != st["clipPersist"] {
         st["clipPersist"] := persist
@@ -226,8 +249,11 @@ SettingsSave(*) {
         else
             ClipForgetSaved()
     }
-    if JsonDump(st) (m ? m["hotkey"] "|" m["edge"] : "") != before
+    if JsonDump(st) (m ? m["hotkey"] "|" m["edge"] : "") != before {
         SettingsCommit()
+        if st["backupEnabled"]
+            SetTimer(BackupRun, -2000)
+    }
 }
 
 SettingsCommit() {
@@ -864,10 +890,7 @@ ImportConfig() {
     if path = ""
         return
     try {
-        incoming := JsonLoad(FileRead(path, "UTF-8"))
-        if !(incoming is Map)
-            throw ValueError("it does not hold an UltraKeys setup")
-        NormalizeConfig(incoming)
+        incoming := ConfigFromFile(path, &hadTypos)
     } catch as err {
         MsgBox("Could not read " path ":`n" err.Message, AppName, "IconX Owner" SetGui.Hwnd)
         return
@@ -876,7 +899,8 @@ ImportConfig() {
     for m in incoming["menus"]
         menuItems += m["items"].Length
     counts := incoming["snippets"].Length " snippets, " incoming["shortcuts"].Length " shortcuts, "
-        . incoming["menus"].Length " menus (" menuItems " items) and " incoming["gestures"].Length " gestures"
+        . incoming["menus"].Length " menus (" menuItems " items), " incoming["gestures"].Length " gestures and "
+        . incoming["autocorrect"].Length " typos"
     answer := MsgBox("The file has " counts ".`n`nYes: add them to what you have (a menu with the same name as one of "
         . "yours gets its items added).`nNo: replace your whole setup (settings included) with it.", AppName,
         "YesNoCancel Icon? Owner" SetGui.Hwnd)
@@ -896,10 +920,27 @@ ImportConfig() {
         }
         for p in incoming["clipPins"]
             Cfg["clipPins"].Push(p)
+        ; A file from before auto-correct would bring back typos someone deleted.
+        for t in (hadTypos ? incoming["autocorrect"] : [])
+            if !TypoIndex(t["typo"])
+                Cfg["autocorrect"].Push(t)
+        ; Items copied from this same setup come in with ids it already has.
+        UniqueIds(Cfg)
     } else {
         Cfg := incoming
     }
     SettingsCommit()
     SettingsLoad()
     SettingsStatus("Imported " counts ".")
+}
+
+; A setup read from a file and filled in like config.json; throws if it isn't one.
+; hadTypos: whether the file had a typo list of its own.
+ConfigFromFile(path, &hadTypos := false) {
+    c := JsonLoad(FileRead(path, "UTF-8"))
+    if !(c is Map)
+        throw ValueError("it does not hold an UltraKeys setup")
+    hadTypos := c.Has("autocorrect")
+    NormalizeConfig(c)
+    return c
 }

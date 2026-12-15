@@ -8,7 +8,9 @@
 ;   gestures   [{gesture, ...item}]     gesture: moves separated by spaces, "D R"
 ;   menus      [{name, hotkey, edge, items: [{group, icon, expand, ...item}]}]
 ;   clipPins   [text]                   pinned clipboard entries
+;   autocorrect [{typo, fix}]           see lib\AutoCorrect.ahk
 ; where every item also has:
+;   id                             a random key for usage statistics (stats.json)
 ;   name, type, value, sendKeys    the action (see lib\Actions.ahk)
 ;   apps, appsMode                 where it works: appsMode all / only / except
 ;   enabled                        (menu items ignore it)
@@ -30,11 +32,16 @@ DefaultSettings() => Map(
     "gestureButton", "RButton",
     "gesture8", 0,
     "insertMode", "auto",
-    "excluded", ""
+    "excluded", "",
+    "autocorrectEnabled", 1,
+    "calcEnabled", 1,
+    "autoExcluded", "",
+    "backupEnabled", 1,
+    "backupKeep", 14
 )
 
 ItemDefaults(kind) {
-    d := Map("name", "", "type", kind = "snippets" ? "text" : "run", "value", "", "sendKeys", 0,
+    d := Map("id", NewId(), "name", "", "type", kind = "snippets" ? "text" : "run", "value", "", "sendKeys", 0,
         "apps", "", "appsMode", "all", "enabled", 1)
     switch kind {
         case "snippets":
@@ -48,6 +55,9 @@ ItemDefaults(kind) {
     }
     return d
 }
+
+; 16 hex digits: unique enough for one person's items.
+NewId() => Format("{:08x}{:08x}", Random(0, 0xFFFFFFFF), Random(0, 0xFFFFFFFF))
 
 ; A new item of a kind, with the given keys set.
 NewItem(kind, pairs*) {
@@ -95,7 +105,8 @@ DefaultConfig() {
             NewItem("gestures", "gesture", "U", "name", "Maximize / restore", "type", "window", "value", "maximize"),
             NewItem("gestures", "gesture", "D R", "name", "Close window", "type", "window", "value", "close")
         ],
-        "clipPins", []
+        "clipPins", [],
+        "autocorrect", CommonTypos()
     )
 }
 
@@ -109,6 +120,7 @@ LoadConfig() {
     if !FileExist(CfgPath) {
         FirstRun := true
         Cfg := DefaultConfig()
+        NormalizeConfig(Cfg)
         SaveConfig()
         return
     }
@@ -123,10 +135,16 @@ LoadConfig() {
         MsgBox(CfgPath " could not be read (" err.Message ").`n`nUltraKeys starts with the "
             . "default setup. Your file was kept as:`n" keep, AppName, "Icon!")
         Cfg := DefaultConfig()
+        NormalizeConfig(Cfg)
         SaveConfig()
         return
     }
+    ; What normalizing adds (new settings, item ids, the typo list) is saved at
+    ; once: ids made afresh at every start would orphan the statistics.
+    before := JsonDump(Cfg)
     NormalizeConfig(Cfg)
+    if JsonDump(Cfg) != before
+        SaveConfig()
 }
 
 ; Fills in whatever an older or hand-edited file leaves out, and drops what
@@ -174,6 +192,35 @@ NormalizeConfig(c) {
         if !(p is Object) && p != ""
             pins.Push(String(p))
     c["clipPins"] := pins
+
+    ; A file from before auto-correct starts with the common typos; an empty
+    ; list someone cleared stays empty.
+    c["autocorrect"] := c.Has("autocorrect") ? TypoListNormalize(c["autocorrect"]) : CommonTypos()
+    UniqueIds(c)
+}
+
+; Every item's id is set and different: a hand-edited file or an import can
+; bring a copy. The first one keeps it, so its statistics stay put.
+UniqueIds(c) {
+    seen := Map()
+    for item in AllItems(c) {
+        id := item.Get("id", "")
+        if id is Object || id = "" || seen.Has(id)
+            item["id"] := id := NewId()
+        seen[id] := true
+    }
+}
+
+; The snippets, shortcuts, menu items (separators too) and gestures of a setup.
+AllItems(c := Cfg) {
+    out := []
+    for kind in ["snippets", "shortcuts", "gestures"]
+        for item in c[kind]
+            out.Push(item)
+    for m in c["menus"]
+        for item in m["items"]
+            out.Push(item)
+    return out
 }
 
 NormalizeItems(kind, list) {

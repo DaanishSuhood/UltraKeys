@@ -49,6 +49,7 @@ ApplyBindings() {
             BindErrors.Push("Snippet '" s["abbr"] "': " err.Message)
         }
     }
+    AutoCorrectBind()
 
     for sc in Cfg["shortcuts"] {
         if sc.Get("enabled", 1) && sc.Get("hotkey", "") != ""

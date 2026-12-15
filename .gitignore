@@ -8,6 +8,9 @@ config.json.tmp
 config.broken-*.json
 clipboard.json
 clipboard.json.tmp
+stats.json
+stats.json.tmp
+backups/
 
 # OS / editor
 Thumbs.db

@@ -1,25 +1,30 @@
 # UltraKeys
 
-Windows automation: a text expander, hotkeys, popup menus,
+Windows automation: a text expander, auto-correct, hotkeys, popup menus,
 clipboard history and mouse gestures. It runs from the tray. Built with AutoHotkey v2.
 
-*Last updated: 2026-12-15 (1.0.0)*
+*Last updated: 2026-12-15 (1.1.0)*
 
 ## Features
 
 | Feature | What it does | Default trigger |
 |---|---|---|
 | Text Expander | Type an abbreviation anywhere and it turns into text, or runs any action. Variables cover the date and time, the clipboard, the selected text and where the caret ends up. `{Enter}`, `{Tab}` and other keys can be pressed in the middle of the text. Snippets that share an abbreviation show a list to pick from. | `btw`, `;date`, `;time`, `;mail` |
+| Auto-correct | Fixes typos from a list as you type, on whole words. A typo in small letters also catches it Capitalised or in CAPITALS, and the fix follows. It comes with a list of about 130 common English misspellings to edit or clear. | `teh` → `the` |
+| Inline calculator | Type a sum between two `=` signs anywhere and it turns into the answer. It handles `+ - * /`, `^` for powers, brackets and `%`. | `=12*7=` → `84` |
 | Fill-in templates | Text with boxes, choice lists, dates and optional sections. When it's inserted, a small form at the caret asks for them first. | `;reply` |
 | Shortcuts | Hotkeys that run programs, open files, folders and web pages, insert text, send keys or act on the active window. | `Ctrl+Alt+N` Notepad, `Ctrl+Alt+T` always on top, `Ctrl+Alt+G` search the web for the selection |
 | Popup menus | As many menus as you like, at the mouse. Each opens with its own hotkey or by resting the mouse on a screen edge or corner. Items can be grouped into submenus and can have icons. A folder item can list the folder's files. | `Ctrl+Alt+Space` |
 | Clipboard history | Text, images and copied files, newest first and searchable. Enter pastes, and pinned texts stay at the top. Copies that password managers mark as private, and copies made in programs you list, are skipped. | `Ctrl+Alt+V` |
 | Snippet list | Search your snippets and insert one without remembering its abbreviation. | Popup menu or tray |
+| Usage statistics | How often each snippet, shortcut, menu item, gesture and typo fix is used, when it was last used, and roughly how many keystrokes your snippets saved. Settings > Statistics also lists what you never use. | |
+| Daily backups | A dated copy of your setup each day it changes, keeping the last 14 (you can change the number). Settings > General restores one. | |
 | Mouse gestures | Hold the right (or middle, X1, X2) button, draw moves such as ← or ↓→ (diagonals too, if you turn them on), and release. You can type a gesture or draw it in the editor. Off by default. | Turn it on in settings |
 
 Every snippet, shortcut, menu item and gesture can work everywhere, only in some programs, or everywhere except
 some programs. You name the programs by exe name or by words from their window titles. Settings > General has a
-list of programs where UltraKeys stays out of the way completely, such as games.
+list of programs where UltraKeys stays out of the way completely, such as games. Settings > Auto-correct has its
+own list for programs where typos and sums are left alone, such as code editors.
 
 You can change all of these in the settings window. Double-click the tray icon to open it. Changes are saved
 and take effect as soon as you make them.
@@ -71,7 +76,8 @@ It installs for your user account only and doesn't need admin rights. You can al
 on its own. Either copy checks for updates when it starts, and you can check from the tray menu (Check for
 updates). Downloads are checked against the release's `SHA256SUMS.txt`.
 
-Your setup is saved in `%APPDATA%\UltraKeys\config.json`. Settings > General can export and import it. If a
+Your setup is saved in `%APPDATA%\UltraKeys\config.json`. Settings > General can export and import it, and restore
+one of the daily copies in the `backups` folder beside it. The statistics are kept separately in `stats.json`. If a
 `config.json` sits next to `UltraKeys.exe`, UltraKeys uses that file instead, which makes a USB-stick copy possible.
 
 ## Build

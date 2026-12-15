@@ -1,8 +1,9 @@
 # UltraKeys
 
-Windows automation tray app in AutoHotkey v2. Its features are a text expander, shortcuts (hotkeys),
-popup menus, clipboard history, a snippet search list and mouse gestures. Every item can be limited to (or kept out
-of) chosen programs. `UltraKeys.ahk` holds the version, global state and start-up. Each feature lives in `lib\`.
+Windows automation tray app in AutoHotkey v2. Its features are a text expander, auto-correct, an inline
+calculator, shortcuts (hotkeys), popup menus, clipboard history, a snippet search list, mouse gestures, usage
+statistics and daily backups. Every item can be limited to (or kept out of) chosen programs. `UltraKeys.ahk`
+holds the version, global state and start-up. Each feature lives in `lib\`.
 
 | File | Holds |
 |---|---|
@@ -11,6 +12,10 @@ of) chosen programs. `UltraKeys.ahk` holds the version, global state and start-u
 | `lib\Actions.ahk` | `RunItem`/`RunAction` (run/text/keys/window/app), variables, `{Key}` text (`KeyParts`), typing vs pasting. |
 | `lib\FillIn.ahk` | Fill-in templates: field parsing, the form, placeholders, the editor's Add field menu. |
 | `lib\Bindings.ahk` | Registers hotstrings and hotkeys under per-rule HotIf criteria; app matching (`AppMatch`, `ItemAllowedIn`). |
+| `lib\AutoCorrect.ahk` | The typo list: hotstrings (one per case), the starter list `CommonTypos`, the Auto-correct tab. |
+| `lib\Calc.ahk` | Inline calculator: the visible InputHook, the trigger rules, a small expression parser. |
+| `lib\Stats.ahk` | Usage counts in `stats.json`, by item id; the Statistics tab. |
+| `lib\Backup.ahk` | Daily copies of `config.json` in `backups\`, pruning, restore. |
 | `lib\ClipHistory.ahk` | Clipboard history (text, images, files, pins, saving) and both pickers' item lists. |
 | `lib\Picker.ahk` | Search-box-over-a-list window used by both pickers. |
 | `lib\PopupMenu.ahk` | Popup menus, folder submenus, icons, the screen-edge watcher. |
@@ -78,6 +83,21 @@ Only the hooks above it (`UpdBusyWith`, `UpdLock`, `UpdStatus`) are UltraKeys' o
   has to happen between those two steps, or it will act on what the user typed in the form.
 - Nothing fires in UltraKeys' own windows (`BindingAllowed`), so typing snippet text in the editor or answers in a
   form never expands.
+- Every snippet, shortcut, menu item and gesture has an `id` (`NewId`), which `stats.json` counts by.
+  `NormalizeConfig` gives missing or repeated ids new ones (`UniqueIds`); the first copy keeps its id. Statistics
+  stay out of `config.json` so exports and backups don't carry them, and are written 30 s after a change and on exit.
+- A typo in small letters is three case-sensitive hotstrings (`teh`, `Teh`, `TEH`, see `TypoVariants`) with
+  function replacements, so the statistics can count them; AutoHotkey's own case matching only works with plain
+  replacement text. A typo that is also a snippet's abbreviation is skipped: the snippet wins. They run under
+  `AutoAllowed`, which adds the `autoExcluded` programs to `BindingAllowed`.
+- A config file without `autocorrect` (from 1.0) gets `CommonTypos()`; an empty list stays empty. Import adds
+  typos only when the file has its own list, so an old export can't bring back typos the user deleted.
+- The calculator's InputHook uses `I1`, so UltraKeys' own sends never reach it but a test driver at `SendLevel 1`
+  does. Arrows, Enter, Tab, Esc, Delete, a left click, a control character or another window clear what it has
+  seen, so its backspaces can't land on other text. Whole numbers stay 64-bit integers while they fit
+  (`_CalcOp`); past 18 digits they are floats.
+- Backups skip a day when `config.json` is the same as the newest copy, so `backupKeep` counts versions, not days.
+  A restore first copies the current file to `backups\before-restore-....json`, which pruning leaves alone.
 - Running a second copy posts `UltraKeys.ShowSettings` to the first copy and exits.
 - The screen-edge timer runs only while some menu has an edge. It waits 350 ms of resting, and does nothing while a
   mouse button is held.
@@ -89,6 +109,11 @@ script to a scratch folder. In the copy, point `CfgDir` at the copy and change `
 `Suspend(true)` after `ApplyBindings()` and replace `UpdCheck(false)` with an `#Include` of a test file that checks
 functions and captures windows with PrintWindow.
 
+For screenshots, show the window on-screen but invisible: `Opt("+E0x20")` (clicks pass through),
+`WinSetTransparent(1)`, then `Show("NA x100 y100")`. A window placed off-screen captures some tabs' static text
+with a black background, which a real window doesn't have. Write the capture as a BMP (`GetDIBits`) and convert
+it with Python's Pillow; GDI+ `GdipSaveImageToFile` wrote empty files here.
+
 Run typing tests (do snippets expand, do forms and pasting work) only when the user asks. Use a scratch copy with its
 own `config.json` and unusual abbreviations (such as `zq…`), plus a driver script with `SendLevel 1` and `SendEvent`.
 The driver types only into its own window, checks that window is in front before every send, stops otherwise, and
@@ -96,11 +121,11 @@ never uses the mouse. Gestures and screen-edge menus need real mouse movement, s
 
 ## Roadmap
 
-Released: 1.0.0 (the five modules, works-in rules and fill-in templates). Still to come, each its own release:
+Released: 1.0.0 (the five modules, works-in rules and fill-in templates); 1.1.0 (auto-correct, inline
+calculator, usage statistics, daily backups). Still to come, each its own release:
 
 | Version | What |
 |---|---|
-| 1.1 | Auto-correct (a typo list fixed as you type), inline calculator (`=12*7=` becomes `84`), usage statistics (how often each item fires, typing saved), scheduled backups (a dated copy of `config.json` each day, old copies cleared) |
 | 1.2 | Auto-complete: word suggestions as you type, learning from what the user types |
 | 1.3 | Macro recorder: record keys and mouse, play them back, edit the steps |
 

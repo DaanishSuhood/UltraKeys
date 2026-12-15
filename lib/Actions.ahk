@@ -24,26 +24,28 @@
 ; Runs a snippet, shortcut, menu item or gesture. endChar: see InsertSnippet.
 ; typed: what a hotstring erased, typed back if a fill-in form is cancelled.
 RunItem(item, endChar := "", typed := "") {
-    if item.Get("type", "text") = "text" {
-        try {
-            text := item.Get("value", ""), fills := ""
-            if FillHasFields(text) {
-                title := item.Get("name", "") != "" ? item["name"] : item.Get("abbr", "") != "" ? item["abbr"] : "Fill in"
-                r := FillForm(text, title " - " AppName)
-                if !r {
-                    if typed != ""
-                        SendText(typed endChar)
-                    return
-                }
-                text := r.text, fills := r.fills
-            }
-            InsertSnippet(text, endChar, item.Get("sendKeys", 0), fills)
-        } catch as err {
-            Notify("UltraKeys could not do that: " err.Message, 4000)
-        }
-        return
+    if item.Get("type", "text") != "text" {
+        StatsItem(item)
+        return RunAction(item.Get("type", ""), item.Get("value", ""))
     }
-    RunAction(item.Get("type", ""), item.Get("value", ""))
+    try {
+        text := item.Get("value", ""), fills := ""
+        if FillHasFields(text) {
+            title := item.Get("name", "") != "" ? item["name"] : item.Get("abbr", "") != "" ? item["abbr"] : "Fill in"
+            r := FillForm(text, title " - " AppName)
+            if !r {
+                if typed != ""
+                    SendText(typed endChar)
+                return
+            }
+            text := r.text, fills := r.fills
+        }
+        n := InsertSnippet(text, endChar, item.Get("sendKeys", 0), fills)
+        ; Typing saved: what went in, less the abbreviation that was typed.
+        StatsItem(item, n - StrLen(typed))
+    } catch as err {
+        Notify("UltraKeys could not do that: " err.Message, 4000)
+    }
 }
 
 RunAction(atype, value) {
@@ -143,7 +145,8 @@ UrlEncode(s) {
 
 ; Inserts snippet text where the caret is. endChar is the key that ended a
 ; hotstring (space, Enter, a comma...), which the hotstring held back.
-; fills: fill-in values to put in last (see lib\FillIn.ahk).
+; fills: fill-in values to put in last (see lib\FillIn.ahk). Returns how many
+; characters went in (not counting endChar), for the statistics.
 InsertSnippet(raw, endChar := "", keys := false, fills := "") {
     if keys
         return InsertWithKeys(raw, endChar, fills)
@@ -153,10 +156,11 @@ InsertSnippet(raw, endChar := "", keys := false, fills := "") {
     ; With {cursor} the ending key is dropped: it would land after the caret.
     text := NormalizeNewlines(before after (parts.Length > 1 ? "" : endChar))
     if text = ""
-        return
+        return 0
     InsertText(text)
     if parts.Length > 1 && (n := StrLen(NormalizeNewlines(after)))
         Send("{Left " n "}")
+    return StrLen(text) - (parts.Length > 1 ? 0 : StrLen(endChar))
 }
 
 ; Splits sendKeys text into ["text", s], ["key", "{Name}"] and ["cursor", ""].
@@ -189,12 +193,13 @@ KeyParts(raw, endChar := "") {
 InsertWithKeys(raw, endChar, fills := "") {
     parts := KeyParts(raw, endChar)
     ; After {cursor}, count what moves the caret right, to step back over it.
-    back := 0, counting := false
+    back := 0, counting := false, sent := 0
     for part in parts {
         switch part[1] {
             case "text":
                 text := NormalizeNewlines(FillApply(part[2], fills))
                 SendText(text)
+                sent += StrLen(text)
                 if counting
                     back += StrLen(text)
             case "key":
@@ -206,6 +211,7 @@ InsertWithKeys(raw, endChar, fills := "") {
     }
     if back
         Send("{Left " back "}")
+    return sent - (counting ? 0 : StrLen(endChar))
 }
 
 NormalizeNewlines(s) => StrReplace(StrReplace(s, "`r`n", "`n"), "`r", "`n")
