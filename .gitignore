@@ -1,0 +1,15 @@
+# Output of publish.ps1 - published as a GitHub Release
+artifacts/
+*.exe
+
+# A portable copy's own setup, if one is made in the checkout
+config.json
+config.json.tmp
+config.broken-*.json
+clipboard.json
+clipboard.json.tmp
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.vscode/

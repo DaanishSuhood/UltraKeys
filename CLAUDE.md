@@ -1,0 +1,114 @@
+# UltraKeys
+
+Windows automation tray app in AutoHotkey v2. Its features are a text expander, shortcuts (hotkeys),
+popup menus, clipboard history, a snippet search list and mouse gestures. Every item can be limited to (or kept out
+of) chosen programs. `UltraKeys.ahk` holds the version, global state and start-up. Each feature lives in `lib\`.
+
+| File | Holds |
+|---|---|
+| `lib\Json.ahk` | Minimal JSON parser and writer. Objects load as Map, true/false as 1/0. |
+| `lib\Config.ahk` | `config.json` schema, defaults, load/normalize/save (atomic). The portable rule. |
+| `lib\Actions.ahk` | `RunItem`/`RunAction` (run/text/keys/window/app), variables, `{Key}` text (`KeyParts`), typing vs pasting. |
+| `lib\FillIn.ahk` | Fill-in templates: field parsing, the form, placeholders, the editor's Add field menu. |
+| `lib\Bindings.ahk` | Registers hotstrings and hotkeys under per-rule HotIf criteria; app matching (`AppMatch`, `ItemAllowedIn`). |
+| `lib\ClipHistory.ahk` | Clipboard history (text, images, files, pins, saving) and both pickers' item lists. |
+| `lib\Picker.ahk` | Search-box-over-a-list window used by both pickers. |
+| `lib\PopupMenu.ahk` | Popup menus, folder submenus, icons, the screen-edge watcher. |
+| `lib\Gestures.ahk` | Gesture tracking (4 or 8 directions), the gesture format, matching. |
+| `lib\Settings.ahk` | Settings window, the one item editor (`ItemEditor`), the gesture drawing pad, hotkey recorder, import/export. |
+| `lib\Updates.ahk` | Self-updater. See below. |
+
+## Build
+
+- Run `UltraKeys.ahk` with AutoHotkey v2 to test it. `.\publish.ps1` builds `artifacts\publish\UltraKeys.exe` and
+  `artifacts\installer\UltraKeys-Setup-<version>.exe` (Inno Setup 6, `installer\UltraKeys.iss`), then writes
+  `artifacts\SHA256SUMS.txt`. Use `-SkipInstaller` to build only the exe.
+- The version is set once, in `AppVersion := "x.y.z"` near the top of `UltraKeys.ahk`. The `;@Ahk2Exe-Let` line
+  directly under it stamps the exe, and `publish.ps1` fails if the two disagree.
+- Title release commits `UltraKeys x.y.z: <what changed>`.
+- To syntax-check without running, run it from PowerShell, not Git Bash, which rewrites the `/` switches into
+  paths: `AutoHotkey64.exe /ErrorStdOut /validate UltraKeys.ahk`.
+
+## Releases and updates
+
+The updater reads `releases/latest`, so every release needs these three things:
+- the tag `v<version>`, matching `AppVersion`;
+- a published release, not a draft or pre-release;
+- the assets `UltraKeys.exe`, `UltraKeys-Setup-<version>.exe` and `SHA256SUMS.txt` listing both.
+
+Never change the installer's `AppId`, because upgrades and the app use it to find the install.
+
+The section under `;  Updates` in `lib\Updates.ahk` is the same as in SnagDL, MergeTool, SheetSplit and CSVSweep.
+Only the hooks above it (`UpdBusyWith`, `UpdLock`, `UpdStatus`) are UltraKeys' own. Port fixes to it across the repos.
+
+## Decisions to keep
+
+- `UltraKeys.exe` embeds the AutoHotkey interpreter (GPLv2). `THIRD-PARTY-NOTICES.txt` (the notice plus the
+  GPLv2 text) is in the repo root and the installer copies it beside `LICENSE.txt`. Keep both; the app's own
+  code stays MIT. Attach the file to every release too: it is the portable exe's only copy, and the
+  About box points to it.
+- `config.json` key names (see the header of `lib\Config.ahk`) are the user's data. Keep them stable and add to
+  `DefaultSettings()` rather than rename. `NormalizeConfig` fills in anything missing.
+- Top-level lines in `lib\` files run at start-up because the `#Include`s come before the start-up code. Keep
+  them there.
+- Hotstrings use function replacements. AutoHotkey still backspaces the abbreviation and holds back the ending
+  character (checked in its source, `hook.cpp`). `InsertSnippet` adds `A_EndChar` back, except when the text has
+  `{cursor}`.
+- Short single-line text is typed. Anything else is pasted through the clipboard, which is put back afterwards.
+  `ClipBusy` keeps UltraKeys' own clipboard use out of the history.
+- Every binding is registered under a HotIf criterion. Items that work everywhere use `BindingAllowed`, which checks
+  the excluded programs. An item with a "works in" rule uses `CritFor(item)`, which is cached per rule.
+  `BoundHotkeys`/`BoundHotstrings` keep `[criterion, key]` pairs, so `ApplyBindings` can switch each off under the
+  criterion it was made with. Don't create criteria per save, or AutoHotkey's hotkey variants pile up.
+- An app entry matches the exe name with or without `.exe`, or any part of the window title (`AppMatch`). The same
+  rule applies to item rules, the global exclusions and the clipboard exclusions.
+- Snippets with the same abbreviation, case option, in-word option and rule form one hotstring. If there is more than
+  one, it shows a pick menu at the caret.
+- A gesture is stored as moves separated by spaces (`"D R"`). A typed `DR` is one diagonal; `UD` splits into `U D`.
+  See `GestureNormalize`.
+- Clipboard images and copied files are kept whole as `ClipboardAll`, at most `ClipBinaryMax` of them. When the
+  history is remembered, they're saved under `clips\` named by CRC. Pins are text only and live in `config.json`.
+- 0.1.0's single `menu` + `settings.menuHotkey` and snippet `text` are migrated by `NormalizeConfig`. Keep that.
+- Keyboard hotkeys get a `$` prefix so a shortcut that sends its own keys doesn't re-trigger.
+- A shortcut whose action is "pause" is exempt from Suspend (option `S`), so it can resume.
+- "Start with Windows" is a shortcut in the user's Startup folder that the app writes. The installer doesn't create
+  it, so a silent upgrade can't turn it back on. The uninstaller deletes it.
+- Fill-in values must stay literal. `FillResolve` swaps fields for private-use characters (U+E000…) before
+  variables, `{cursor}` and `{Key}` handling, and `FillApply` puts the values in last. Any new text processing
+  has to happen between those two steps, or it will act on what the user typed in the form.
+- Nothing fires in UltraKeys' own windows (`BindingAllowed`), so typing snippet text in the editor or answers in a
+  form never expands.
+- Running a second copy posts `UltraKeys.ShowSettings` to the first copy and exits.
+- The screen-edge timer runs only while some menu has an edge. It waits 350 ms of resting, and does nothing while a
+  mouse button is held.
+
+## Testing
+
+Don't send synthetic keys or clicks, and don't grab the screen: the user keeps working while tests run. Copy the
+script to a scratch folder. In the copy, point `CfgDir` at the copy and change `Show()` to `Show("NA")`. Call
+`Suspend(true)` after `ApplyBindings()` and replace `UpdCheck(false)` with an `#Include` of a test file that checks
+functions and captures windows with PrintWindow.
+
+Run typing tests (do snippets expand, do forms and pasting work) only when the user asks. Use a scratch copy with its
+own `config.json` and unusual abbreviations (such as `zq…`), plus a driver script with `SendLevel 1` and `SendEvent`.
+The driver types only into its own window, checks that window is in front before every send, stops otherwise, and
+never uses the mouse. Gestures and screen-edge menus need real mouse movement, so the user checks those.
+
+## Roadmap
+
+Released: 1.0.0 (the five modules, works-in rules and fill-in templates). Still to come, each its own release:
+
+| Version | What |
+|---|---|
+| 1.1 | Auto-correct (a typo list fixed as you type), inline calculator (`=12*7=` becomes `84`), usage statistics (how often each item fires, typing saved), scheduled backups (a dated copy of `config.json` each day, old copies cleared) |
+| 1.2 | Auto-complete: word suggestions as you type, learning from what the user types |
+| 1.3 | Macro recorder: record keys and mouse, play them back, edit the steps |
+
+Each release: the scratch checks, screenshots of anything new, a working build, then hand tests (or the typing test
+above if the user asks). Then push, and the user runs `gh release create`. In `!` commands, use forward slashes,
+because bash eats backslashes.
+
+## Style
+
+Comments and messages are plain and explain why. Use CRLF line endings for `.ahk`. Keep the README tables in step
+with behaviour.
