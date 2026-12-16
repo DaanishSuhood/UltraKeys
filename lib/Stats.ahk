@@ -1,7 +1,7 @@
 ; ============================================================================
 ;  Usage statistics
 ; ============================================================================
-; How often each snippet, shortcut, menu item and gesture is used, by its id
+; How often each snippet, shortcut, menu item, gesture and macro is used, by its id
 ; (see lib\Config.ahk), how much typing the text saved, and how many typos and
 ; sums were fixed. Kept in stats.json beside config.json, not in it: it changes
 ; all the time, and an export or a backup of the setup shouldn't carry it.
@@ -146,7 +146,7 @@ StatsAskReset() {
 ; One row per item: [label, kind, count, saved, last].
 StatsRows() {
     rows := []
-    kinds := [["snippets", "Snippet"], ["shortcuts", "Shortcut"], ["gestures", "Gesture"]]
+    kinds := [["snippets", "Snippet"], ["shortcuts", "Shortcut"], ["gestures", "Gesture"], ["macros", "Macro"]]
     for k in kinds
         for item in Cfg[k[1]]
             rows.Push(StatsRow(item, k[2], StatsLabel(k[1], item)))
@@ -185,10 +185,13 @@ StatsFill() {
     if !SetGui
         return
     rows := StatsRows()
-    uses := 0, saved := 0, fixes := 0
+    uses := 0, saved := 0, fixes := 0, plays := 0
     for r in rows {
         if r[2] = "Typo"
             fixes += r[3]
+        ; Counted apart: the shortcut or menu item that plays one counts as well.
+        else if r[2] = "Macro"
+            plays += r[3]
         else
             uses += r[3], saved += r[4]
     }
@@ -215,7 +218,8 @@ StatsFill() {
     SetGui["StatsSummary"].Text := "Since " FormatTime(Stats.Get("since", A_Now), "d MMMM yyyy") ": "
         . Plural(uses, "use") " of your snippets, shortcuts, menus and gestures, saving about "
         . Plural(saved, "keystroke") ".`n" Plural(fixes, "typo") " fixed and " Plural(calc, "sum") " worked out. "
-        . Plural(StatsNum(comp, "count"), "suggested word") " taken, saving about " Plural(StatsNum(comp, "saved"), "keystroke") "."
+        . Plural(StatsNum(comp, "count"), "suggested word") " taken, saving about " Plural(StatsNum(comp, "saved"), "keystroke") ". "
+        . Plural(plays, "macro") " played."
     SetGui["StatsUnused"].Value := StatsShowUnused
 }
 

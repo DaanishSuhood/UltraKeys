@@ -60,6 +60,11 @@ ApplyBindings() {
     }
     for m in Cfg["menus"]
         BindHotkey(m.Get("hotkey", ""), MenuHotkeyFired.Bind(m), "Hotkey of the menu '" m["name"] "'")
+    for m in Cfg["macros"]
+        if m.Get("enabled", 1)
+            BindHotkey(m["hotkey"], MacroFired.Bind(m), "Hotkey of the macro '" m["name"] "'", , CritFor(m))
+    ; Exempt from the pause that a recording brings, or it couldn't end one.
+    BindHotkey(Setting("macroHotkey"), (*) => MacToggle(), "Macro recording hotkey", true, MacKeyAllowed)
     BindHotkey(Setting("snippetHotkey"), (*) => ShowSnippetPicker(), "Snippet list hotkey")
     if Setting("clipEnabled")
         BindHotkey(Setting("clipHotkey"), (*) => ShowClipPicker(), "Clipboard history hotkey")
@@ -189,6 +194,10 @@ ExpandHotstring(grp, *) {
 
 ShortcutFired(sc, *) {
     RunItem(sc)
+}
+
+MacroFired(m, *) {
+    MacPlay(m)
 }
 
 MenuHotkeyFired(m, *) {

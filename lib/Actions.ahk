@@ -6,6 +6,7 @@
 ;   text    insert text (value: the text, with variables)
 ;   keys    send keys in AutoHotkey Send syntax (value: e.g. ^c or !{Left})
 ;   window  a window command on the active window (value: a WindowCmds key)
+;   macro   play a macro (value: its id)
 ;   app     an UltraKeys command (value: an AppCmds key)
 ;
 ; Variables, in text and in run targets:
@@ -55,6 +56,10 @@ RunAction(atype, value) {
             case "text": InsertSnippet(value)
             case "keys": Send(value)
             case "window": WindowCommand(value)
+            case "macro":
+                if !(m := MacById(value))
+                    throw ValueError("its macro was deleted")
+                MacPlay(m)
             case "app": AppCommand(value)
             default: throw ValueError("unknown action type '" atype "'")
         }
@@ -70,6 +75,7 @@ ActionSummary(atype, value) {
         case "text": return "Text: " Preview(value, 80)
         case "keys": return "Keys: " value
         case "window": return LabelFor(WindowCmds, WindowCmdNames, value)
+        case "macro": return "Macro: " ((m := MacById(value)) ? m["name"] : "(deleted)")
         case "app":
             cmds := AppCmdList()
             return LabelFor(cmds[1], cmds[2], value)
@@ -330,6 +336,14 @@ CenterWindow(hwnd) {
     }
     MonitorGetWorkArea(mon, &l, &t, &r, &b)
     WinMove(l + (r - l - w) // 2, t + (b - t - h) // 2, , , hwnd)
+}
+
+; The macros, for a list to choose from: [ids, names].
+MacroList() {
+    ids := [], names := []
+    for m in Cfg["macros"]
+        ids.Push(m["id"]), names.Push(m["name"])
+    return [ids, names]
 }
 
 ; The UltraKeys commands, with one "show menu" per popup menu: [keys, names].

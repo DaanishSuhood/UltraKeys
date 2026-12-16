@@ -1,9 +1,9 @@
 # UltraKeys
 
 Windows automation: a text expander, auto-correct, auto-complete, hotkeys, popup menus,
-clipboard history and mouse gestures. It runs from the tray. Built with AutoHotkey v2.
+clipboard history, mouse gestures and a macro recorder. It runs from the tray. Built with AutoHotkey v2.
 
-*Last updated: 2026-12-15 (1.2.0)*
+*Last updated: 2026-12-16 (1.3.0)*
 
 ## Features
 
@@ -18,9 +18,10 @@ clipboard history and mouse gestures. It runs from the tray. Built with AutoHotk
 | Popup menus | As many menus as you like, at the mouse. Each opens with its own hotkey or by resting the mouse on a screen edge or corner. Items can be grouped into submenus and can have icons. A folder item can list the folder's files. | `Ctrl+Alt+Space` |
 | Clipboard history | Text, images and copied files, newest first and searchable. Enter pastes, and pinned texts stay at the top. Copies that password managers mark as private, and copies made in programs you list, are skipped. | `Ctrl+Alt+V` |
 | Snippet list | Search your snippets and insert one without remembering its abbreviation. | Popup menu or tray |
-| Usage statistics | How often each snippet, shortcut, menu item, gesture and typo fix is used, when it was last used, and roughly how many keystrokes your snippets saved. Settings > Statistics also lists what you never use. | |
+| Usage statistics | How often each snippet, shortcut, menu item, gesture, macro and typo fix is used, when it was last used, and roughly how many keystrokes your snippets saved. Settings > Statistics also lists what you never use. | |
 | Daily backups | A dated copy of your setup each day it changes, keeping the last 14 (you can change the number). Settings > General restores one. | |
 | Mouse gestures | Hold the right (or middle, X1, X2) button, draw moves such as ← or ↓→ (diagonals too, if you turn them on), and release. You can type a gesture or draw it in the editor. Off by default. | Turn it on in settings |
+| Macros | Records what you do with the keyboard and mouse, as steps you can edit: type, press, click, drag, scroll, wait, go to a window. Plays them back once, many times or until you press Esc, at the recorded speed or faster. | Settings > Macros, or the tray menu |
 
 Every snippet, shortcut, menu item and gesture can work everywhere, only in some programs, or everywhere except
 some programs. You name the programs by exe name or by words from their window titles. Settings > General has a
@@ -44,6 +45,22 @@ So nothing with digits or symbols is kept, nor anything you end with Tab or Ente
 typed it twice. Settings > Auto-complete lists every learned word. You can delete words there, forget them all, or turn
 learning off and keep the suggestions.
 
+## Macros
+
+Click **Record a macro** on the Macros tab, do the thing, and click Stop on the small bar at the bottom of the screen.
+You can also set one hotkey that starts and stops a recording. The steps then open in the editor, where you can name
+the macro, give it a hotkey, change, add or remove steps, and try it out.
+
+- **Passwords are not recorded.** At a password box (or where UltraKeys can't tell whether it is one) the macro gets a
+  "Wait for me" step instead: it stops there until you have typed the password and pressed `Ctrl+Enter`.
+- Anything else you type is saved with your setup, so it is in exports and backups too.
+- Clicks are counted from the window's corner, so the window may have moved. It is put back to its recorded size first.
+- A macro without clicks starts in whatever window is active.
+- Each step first checks that the right window is in front, and that nothing covers the spot to click. If not, the macro
+  stops and tells you at which step.
+- While you record, the rest of UltraKeys is paused, so abbreviations don't expand.
+- Programs that run as administrator can't be recorded or controlled, unless UltraKeys does too.
+
 ## Actions
 
 Snippets, shortcuts, menu items and gestures all run one of these:
@@ -54,6 +71,7 @@ Snippets, shortcuts, menu items and gestures all run one of these:
 | Insert text | Text with variables | `Regards,{cursor}` |
 | Send keys | AutoHotkey `Send` syntax | `!{Left}`, `^+t`, `{F5}` |
 | Window command | Always on top, minimize, maximize/restore, close, center, transparency | |
+| Play a macro | One of your macros | |
 | UltraKeys command | Show a popup menu, clipboard history, snippet list, settings, pause | |
 
 ## Variables

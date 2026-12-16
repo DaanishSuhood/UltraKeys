@@ -10,7 +10,7 @@ Persistent
 ; below, publish.ps1 names the installer from it, and the update check compares
 ; it with the latest GitHub release. Keep it directly above the Let line.
 AppName := "UltraKeys"
-AppVersion := "1.2.0"
+AppVersion := "1.3.0"
 ;@Ahk2Exe-Let U_version = %A_PriorLine~U)^(.+"){1}(.+)".*$~$2%
 ;@Ahk2Exe-SetVersion %U_version%
 
@@ -42,8 +42,8 @@ SetGui := "", PickGui := ""
 
 GesturePad := ""
 ; Action types and commands (see lib\Actions.ahk), keys with their display names.
-ActionTypes := ["run", "text", "keys", "window", "app"]
-ActionTypeNames := ["Run a program, file, folder or URL", "Insert text", "Send keys", "Window command", "UltraKeys command"]
+ActionTypes := ["run", "text", "keys", "window", "macro", "app"]
+ActionTypeNames := ["Run a program, file, folder or URL", "Insert text", "Send keys", "Window command", "Play a macro", "UltraKeys command"]
 WindowCmds := ["ontop", "minimize", "maximize", "close", "center", "transparent"]
 WindowCmdNames := ["Toggle always on top", "Minimize", "Maximize / restore", "Close", "Center on screen", "Toggle transparency"]
 AppCmds := ["menu", "clipboard", "snippets", "settings", "pause"]
@@ -68,6 +68,8 @@ WM_ULTRAKEYS_SHOW := DllCall("RegisterWindowMessage", "Str", "UltraKeys.ShowSett
 #Include lib\Picker.ahk
 #Include lib\PopupMenu.ahk
 #Include lib\Gestures.ahk
+#Include lib\Macro.ahk
+#Include lib\MacroEdit.ahk
 #Include lib\Settings.ahk
 #Include lib\Updates.ahk
 
@@ -122,6 +124,7 @@ BuildTray() {
     tray.Add("Popup &menu", (*) => ShowPopupMenu())
     tray.Add("&Clipboard history", (*) => ShowClipPicker())
     tray.Add("Insert s&nippet", (*) => ShowSnippetPicker())
+    tray.Add("&Record a macro", (*) => MacToggle(true))
     tray.Add()
     tray.Add("&Pause", (*) => TogglePause())
     tray.Add("Start with &Windows", (*) => SetStartup(!StartupEnabled()))
@@ -137,10 +140,17 @@ RefreshTray() {
     tray := A_TrayMenu
     A_IsSuspended ? tray.Check("&Pause") : tray.Uncheck("&Pause")
     StartupEnabled() ? tray.Check("Start with &Windows") : tray.Uncheck("Start with &Windows")
-    A_IconTip := AppName (A_IsSuspended ? " (paused)" : "")
+    ; Named by place: the item says something else while recording.
+    tray.Rename("5&", MacRec ? "Stop &recording" : "&Record a macro")
+    A_IconTip := AppName (MacRec ? " (recording a macro)" : A_IsSuspended ? " (paused)" : "")
 }
 
 TogglePause() {
+    ; Pausing stops a macro too. A recording has UltraKeys paused already.
+    if MacRec
+        return MacRecStop(true)
+    if MacPlaying
+        MacPlaying.stop := true
     Suspend(-1)
     RefreshTray()
     Notify(A_IsSuspended ? "UltraKeys paused" : "UltraKeys resumed")

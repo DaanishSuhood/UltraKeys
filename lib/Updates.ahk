@@ -1,9 +1,9 @@
 ; ============================================================================
 ; Update hooks (the updater itself is under Updates below)
 ; ============================================================================
-; UltraKeys has no long jobs that an update could cut off.
+; A macro is the only job here that an update could cut off.
 UpdBusyWith() {
-    return ""
+    return MacRec ? "recording" : MacPlaying ? "macro" : ""
 }
 
 UpdLock(locked) {

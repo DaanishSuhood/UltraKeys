@@ -7,6 +7,7 @@
 ;   shortcuts  [{hotkey, ...item}]
 ;   gestures   [{gesture, ...item}]     gesture: moves separated by spaces, "D R"
 ;   menus      [{name, hotkey, edge, items: [{group, icon, expand, ...item}]}]
+;   macros     [{hotkey, steps, repeat, speed, ...item}]     see lib\Macro.ahk
 ;   clipPins   [text]                   pinned clipboard entries
 ;   autocorrect [{typo, fix}]           see lib\AutoCorrect.ahk
 ; where every item also has:
@@ -42,12 +43,13 @@ DefaultSettings() => Map(
     "completeMin", 3,
     "completeKey", "Tab",
     "completeExcluded", ComDefaultExcluded,
+    "macroHotkey", "",
     "backupEnabled", 1,
     "backupKeep", 14
 )
 
 ItemDefaults(kind) {
-    d := Map("id", NewId(), "name", "", "type", kind = "snippets" ? "text" : "run", "value", "", "sendKeys", 0,
+    d := Map("id", NewId(), "name", "", "type", kind = "snippets" ? "text" : kind = "macros" ? "macro" : "run", "value", "", "sendKeys", 0,
         "apps", "", "appsMode", "all", "enabled", 1)
     switch kind {
         case "snippets":
@@ -55,6 +57,9 @@ ItemDefaults(kind) {
                 d[k] := v
         case "shortcuts": d["hotkey"] := ""
         case "gestures": d["gesture"] := ""
+        case "macros":
+            for k, v in Map("hotkey", "", "steps", [], "repeat", 1, "speed", 1)
+                d[k] := v
         case "menu":
             for k, v in Map("group", "", "icon", "", "expand", 0)
                 d[k] := v
@@ -111,6 +116,7 @@ DefaultConfig() {
             NewItem("gestures", "gesture", "U", "name", "Maximize / restore", "type", "window", "value", "maximize"),
             NewItem("gestures", "gesture", "D R", "name", "Close window", "type", "window", "value", "close")
         ],
+        "macros", [],
         "clipPins", [],
         "autocorrect", CommonTypos()
     )
@@ -171,8 +177,10 @@ NormalizeConfig(c) {
     if st.Has("menuHotkey")
         st.Delete("menuHotkey")
 
-    for kind in ["snippets", "shortcuts", "gestures"]
+    for kind in ["snippets", "shortcuts", "gestures", "macros"]
         c[kind] := NormalizeItems(kind, c.Get(kind, []))
+    for m in c["macros"]
+        MacNormalize(m)
     for item in c["snippets"] {
         if item.Has("text") {
             if item["value"] = ""
@@ -217,10 +225,10 @@ UniqueIds(c) {
     }
 }
 
-; The snippets, shortcuts, menu items (separators too) and gestures of a setup.
+; The snippets, shortcuts, menu items (separators too), gestures and macros of a setup.
 AllItems(c := Cfg) {
     out := []
-    for kind in ["snippets", "shortcuts", "gestures"]
+    for kind in ["snippets", "shortcuts", "gestures", "macros"]
         for item in c[kind]
             out.Push(item)
     for m in c["menus"]

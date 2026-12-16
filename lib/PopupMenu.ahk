@@ -165,7 +165,8 @@ FindOnPath(name) {
 ; A timer watches the mouse only while some menu has an edge. Resting on the
 ; edge for a moment opens the menu; it opens again only after the mouse has
 ; left. Nothing happens while a mouse button is held (dragging a window to the
-; top edge to maximize it, say), while paused, or in an excluded program.
+; top edge to maximize it, say), while paused or a macro moves the mouse, or in
+; an excluded program.
 
 EdgeWatchUpdate() {
     on := false
@@ -179,7 +180,7 @@ EdgeWatch() {
     CoordMode("Mouse", "Screen")
     MouseGetPos(&x, &y)
     now := EdgeZone(x, y)
-    if now = "" || A_IsSuspended || GetKeyState("LButton", "P") || GetKeyState("RButton", "P") || GetKeyState("MButton", "P") {
+    if now = "" || A_IsSuspended || MacPlaying || GetKeyState("LButton", "P") || GetKeyState("RButton", "P") || GetKeyState("MButton", "P") {
         zone := "", fired := false
         return
     }

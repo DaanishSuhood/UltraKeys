@@ -1,15 +1,15 @@
 # UltraKeys
 
 Windows automation tray app in AutoHotkey v2. Its features are a text expander, auto-correct, auto-complete, an inline
-calculator, shortcuts (hotkeys), popup menus, clipboard history, a snippet search list, mouse gestures, usage
-statistics and daily backups. Every item can be limited to (or kept out of) chosen programs. `UltraKeys.ahk`
+calculator, shortcuts (hotkeys), popup menus, clipboard history, a snippet search list, mouse gestures, a macro
+recorder, usage statistics and daily backups. Every item can be limited to (or kept out of) chosen programs. `UltraKeys.ahk`
 holds the version, global state and start-up. Each feature lives in `lib\`.
 
 | File | Holds |
 |---|---|
 | `lib\Json.ahk` | Minimal JSON parser and writer. Objects load as Map, true/false as 1/0. |
 | `lib\Config.ahk` | `config.json` schema, defaults, load/normalize/save (atomic). The portable rule. |
-| `lib\Actions.ahk` | `RunItem`/`RunAction` (run/text/keys/window/app), variables, `{Key}` text (`KeyParts`), typing vs pasting. |
+| `lib\Actions.ahk` | `RunItem`/`RunAction` (run/text/keys/window/macro/app), variables, `{Key}` text (`KeyParts`), typing vs pasting. |
 | `lib\FillIn.ahk` | Fill-in templates: field parsing, the form, placeholders, the editor's Add field menu. |
 | `lib\Bindings.ahk` | Registers hotstrings and hotkeys under per-rule HotIf criteria; app matching (`AppMatch`, `ItemAllowedIn`). |
 | `lib\AutoCorrect.ahk` | The typo list: hotstrings (one per case), the starter list `CommonTypos`, the Auto-correct tab. |
@@ -22,6 +22,8 @@ holds the version, global state and start-up. Each feature lives in `lib\`.
 | `lib\Picker.ahk` | Search-box-over-a-list window used by both pickers. |
 | `lib\PopupMenu.ahk` | Popup menus, folder submenus, icons, the screen-edge watcher. |
 | `lib\Gestures.ahk` | Gesture tracking (4 or 8 directions), the gesture format, matching. |
+| `lib\Macro.ahk` | Macros: the step format, recording, playback with its safety checks, the bar at the bottom of the screen. |
+| `lib\MacroEdit.ahk` | The Macros tab, the macro editor, the step editor, pointing at a spot. |
 | `lib\Settings.ahk` | Settings window, the one item editor (`ItemEditor`), the gesture drawing pad, hotkey recorder, import/export. |
 | `lib\Updates.ahk` | Self-updater. See below. |
 
@@ -85,7 +87,7 @@ Only the hooks above it (`UpdBusyWith`, `UpdLock`, `UpdStatus`) are UltraKeys' o
   has to happen between those two steps, or it will act on what the user typed in the form.
 - Nothing fires in UltraKeys' own windows (`BindingAllowed`), so typing snippet text in the editor or answers in a
   form never expands.
-- Every snippet, shortcut, menu item and gesture has an `id` (`NewId`), which `stats.json` counts by.
+- Every snippet, shortcut, menu item, gesture and macro has an `id` (`NewId`), which `stats.json` counts by.
   `NormalizeConfig` gives missing or repeated ids new ones (`UniqueIds`); the first copy keeps its id. Statistics
   stay out of `config.json` so exports and backups don't carry them, and are written 30 s after a change and on exit.
 - A typo in small letters is three case-sensitive hotstrings (`teh`, `Teh`, `TEH`, see `TypoVariants`) with
@@ -109,6 +111,18 @@ Only the hooks above it (`UpdBusyWith`, `UpdLock`, `UpdStatus`) are UltraKeys' o
   type on the way to a longer word, such as "gov".
 - With no caret position there is no list, rather than a list in the wrong place that still takes Tab.
 - `completeExcluded` defaults use exe names with `.exe`, because entries also match window titles.
+- A macro is a list of readable steps, not raw key events, so it can be edited. Key repeats, double-clicks and wheel
+  turns are merged into one step; pauses under `MacGapMin` are dropped.
+- Macros never hold passwords. `MacChar` asks `ComSecret` at every letter, and one yes turns the whole run of typing
+  into an "ask" step. Don't loosen this: macros are in `config.json`, so in exports and backups.
+- Recording suspends UltraKeys. Its own hotkeys (and the record hotkey, under `MacKeyAllowed`) are exempt with option `S`.
+- Playback checks before every step (`MacReady`, `MacTarget`) that the window it last went to is in front and that the
+  spot to click belongs to its program. It stops rather than type into the wrong window. Dialogs and folder windows
+  need their exact title (`strict`), as "Save As" and "Delete File" have the same class.
+- Mouse hotkeys for recording use `~` under their own HotIf. `~*LButton` also exists without one, for `TypingClick`.
+- Other items refer to a macro by its id, so renaming one is safe. `MacPlay` runs it from a timer, because a hotkey
+  can't fire again while its own thread runs, and a second press has to stop the macro.
+- In AutoHotkey, `f(x) ["a", "b"][i]` indexes the result of `f`. Write a dot and brackets around the list.
 - Backups skip a day when `config.json` is the same as the newest copy, so `backupKeep` counts versions, not days.
   A restore first copies the current file to `backups\before-restore-....json`, which pruning leaves alone.
 - Running a second copy posts `UltraKeys.ShowSettings` to the first copy and exits.
@@ -121,7 +135,9 @@ Don't send synthetic keys or clicks, and don't grab the screen: the user keeps w
 script to a scratch folder. In the copy, point `CfgDir` at the copy and change `Show()` to `Show("NA")`. Call
 `Suspend(true)` after `ApplyBindings()` and replace `UpdCheck(false)` with an `#Include` of a test file that checks
 functions and captures windows with PrintWindow. Leave `TypingInit()` out and stub `Hotkey`, `Send` and `SendText` in
-`lib\Complete.ahk`, or the copy reacts to what the user is typing.
+`lib\Complete.ahk`, or the copy reacts to what the user is typing. In `lib\Macro.ahk` also stub `Click`, `MouseMove`,
+`WinActivate` and `MacWindowAt`, and call `MacChar`, `MacKeyDown`, `MacPress` and the like directly. Stub `MsgBox`: a
+real one shows on the user's screen and blocks the run.
 
 For screenshots, show the window on-screen but invisible: `Opt("+E0x20")` (clicks pass through),
 `WinSetTransparent(1)`, then `Show("NA x100 y100")`. A window placed off-screen captures some tabs' static text
@@ -136,11 +152,7 @@ never uses the mouse. Gestures and screen-edge menus need real mouse movement, s
 ## Roadmap
 
 Released: 1.0.0 (the five modules, works-in rules and fill-in templates); 1.1.0 (auto-correct, inline
-calculator, usage statistics, daily backups); 1.2.0 (auto-complete that learns). Still to come, each its own release:
-
-| Version | What |
-|---|---|
-| 1.3 | Macro recorder: record keys and mouse, play them back, edit the steps |
+calculator, usage statistics, daily backups); 1.2.0 (auto-complete that learns); 1.3.0 (macro recorder). Nothing further is planned yet.
 
 Each release: the scratch checks, screenshots of anything new, a working build, then hand tests (or the typing test
 above if the user asks). Then push, and the user runs `gh release create`. In `!` commands, use forward slashes,

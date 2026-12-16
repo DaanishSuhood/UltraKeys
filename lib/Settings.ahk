@@ -5,7 +5,8 @@
 ; once: there is no Apply button. Problems registering a hotkey or hotstring
 ; show in the status bar (click it for the full list).
 
-ListCtrlName := Map("snippets", "SnipList", "shortcuts", "ShortList", "menu", "MenuList", "gestures", "GestList")
+ListCtrlName := Map("snippets", "SnipList", "shortcuts", "ShortList", "menu", "MenuList", "gestures", "GestList",
+    "macros", "MacList")
 GestureButtons := ["RButton", "MButton", "XButton1", "XButton2"]
 GestureButtonNames := ["Right button", "Middle button", "Back button (X1)", "Forward button (X2)"]
 InsertModes := ["auto", "type", "paste"]
@@ -36,7 +37,7 @@ SettingsBuild() {
     SetGui := g
 
     tabs := g.AddTab3("vTabs x10 y10 w770 h480", ["Text Expander", "Auto-correct", "Auto-complete", "Shortcuts", "Menu",
-        "Gestures", "Clipboard", "Statistics", "General"])
+        "Gestures", "Macros", "Clipboard", "Statistics", "General"])
     tabs.OnEvent("Change", (*) => (tabs.Text = "Statistics" && StatsFill(), tabs.Text = "Auto-complete" && ComFill()))
 
     ; --- Text Expander ------------------------------------------------------
@@ -89,8 +90,12 @@ SettingsBuild() {
         . "A gesture is the moves you make: ↓→ is D R.")
     ListTab(g, "gestures", 135, 335, ["Gesture", "Name", "Action", "Works in"], [100, 150, 265, 85])
 
-    ; --- Clipboard ------------------------------------------------------------
+    ; --- Macros (lib\MacroEdit.ahk) --------------------------------------------------
     tabs.UseTab(7)
+    MacTabBuild(g)
+
+    ; --- Clipboard ------------------------------------------------------------
+    tabs.UseTab(8)
     g.AddCheckbox("vClipEnabled x25 y47", "Keep a history of what I copy").OnEvent("Click", (*) => SettingsSave())
     g.AddText("x25 y80", "Show it with:")
     HotkeyField(g, "ClipHotkey", 140, 77)
@@ -110,11 +115,11 @@ SettingsBuild() {
         . "anything copied while UltraKeys is paused.")
 
     ; --- Statistics (lib\Stats.ahk) -------------------------------------------------
-    tabs.UseTab(8)
+    tabs.UseTab(9)
     StatsTabBuild(g)
 
     ; --- General ----------------------------------------------------------------
-    tabs.UseTab(9)
+    tabs.UseTab(10)
     g.AddCheckbox("vStartup x25 y47", "Start UltraKeys when I sign in to Windows").OnEvent("Click", (*) => SetStartup(SetGui["Startup"].Value))
     g.AddText("x25 y82", "Insert text by:")
     g.AddDropDownList("vInsertMode x140 y79 w320 AltSubmit", InsertModeNames).OnEvent("Change", (*) => SettingsSave())
@@ -180,12 +185,13 @@ SettingsClose() {
 ; Puts Cfg into the window.
 SettingsLoad() {
     g := SetGui
-    for kind in ["snippets", "shortcuts", "gestures"]
+    for kind in ["snippets", "shortcuts", "gestures", "macros"]
         SettingsFill(kind)
     MenuTabLoad()
     g["ClipHotkey"].Value := Setting("clipHotkey")
     g["SnipHotkey"].Value := Setting("snippetHotkey")
-    for name in ["ClipHotkey", "SnipHotkey"]
+    g["MacHotkey"].Value := Setting("macroHotkey")
+    for name in ["ClipHotkey", "SnipHotkey", "MacHotkey"]
         g[name "Text"].Text := HotkeyText(g[name].Value)
     g["ClipEnabled"].Value := Setting("clipEnabled")
     g["ClipMax"].Value := Setting("clipMax")
@@ -232,6 +238,7 @@ SettingsSave(*) {
     }
     st["clipHotkey"] := Trim(g["ClipHotkey"].Value)
     st["snippetHotkey"] := Trim(g["SnipHotkey"].Value)
+    st["macroHotkey"] := Trim(g["MacHotkey"].Value)
     st["clipEnabled"] := g["ClipEnabled"].Value
     n := g["ClipMax"].Value
     st["clipMax"] := IsInteger(n) ? Min(Max(Integer(n), 5), 500) : 50
@@ -281,8 +288,8 @@ SettingsStatus(note := "") {
         for m in Cfg["menus"]
             items += m["items"].Length
         text := Cfg["snippets"].Length " snippets · " Cfg["shortcuts"].Length " shortcuts · "
-            . Cfg["menus"].Length (Cfg["menus"].Length = 1 ? " menu" : " menus") " (" items " items) · gestures "
-            . (Setting("gesturesEnabled") ? "on" : "off") (A_IsSuspended ? " · PAUSED (tray menu > Pause)" : " · all saved")
+            . Cfg["menus"].Length (Cfg["menus"].Length = 1 ? " menu" : " menus") " (" items " items) · "
+            . Plural(Cfg["macros"].Length, "macro") " · gestures " (Setting("gesturesEnabled") ? "on" : "off") (A_IsSuspended ? " · PAUSED (tray menu > Pause)" : " · all saved")
     }
     SetGui["Status"].SetText("  " text)
 }
@@ -456,6 +463,7 @@ ListColumns(kind, it) {
         case "gestures":
             gs := GestureNormalize(it.Get("gesture", ""))
             return [GestureArrows(gs) "  " gs, it.Get("name", ""), summary, WhereText(it)]
+        case "macros": return [it["name"], HotkeyText(it["hotkey"]), MacStepsLabel(it), WhereText(it)]
     }
 }
 
@@ -506,6 +514,8 @@ ListKey(kind, vk) {
 ListAdd(kind) {
     if kind = "menu" && !CurMenu()
         return
+    if kind = "macros"
+        return MacEditor(0)
     ItemEditor(kind, 0)
 }
 
@@ -514,6 +524,8 @@ ListEdit(kind) {
         return
     if kind = "menu" && ListArr("menu")[i].Get("name", "") = "-"
         return
+    if kind = "macros"
+        return MacEditor(i)
     ItemEditor(kind, i)
 }
 
@@ -523,7 +535,9 @@ ListDelete(kind) {
     arr := ListArr(kind)
     cols := ListColumns(kind, arr[i])
     if kind != "menu" || arr[i].Get("name", "") != "-" {
-        if MsgBox("Delete " (cols[1] != "" ? "'" cols[1] "'" : "this item") "?", AppName,
+        uses := kind = "macros" ? MacUses(arr[i]) : 0
+        if MsgBox("Delete " (cols[1] != "" ? "'" cols[1] "'" : "this item") "?"
+            . (uses ? "`n`n" Plural(uses, "item") " of yours played it and will do nothing." : ""), AppName,
             "YesNo Icon? Owner" SetGui.Hwnd) != "Yes"
             return
     }
@@ -560,7 +574,53 @@ EditorButtons(d, onSave) {
 
 EditorError(d, msg) => MsgBox(msg, d.Title, "Icon! Owner" d.Hwnd)
 
-; One editor for all four lists: the trigger (abbreviation, hotkey, gesture or
+; The "works in" part of an editor. key(): the rule, for ContextKey comparisons;
+; problem(): what is wrong with it, "" for nothing.
+WhereFields(d, item, label) {
+    d.AddText("xm y+14", label)
+    ddl := d.AddDropDownList("xm w170 AltSubmit", AppsModeNames)
+    ddl.Value := IndexOf(AppsModes, item["appsMode"], 1)
+    apps := d.AddEdit("x+8 yp w282", item["apps"])
+    pick := d.AddButton("x+8 yp-1 w92", "Running...")
+    d.AddText("xm w560 cGray", "Program names (chrome, excel.exe) or words from window titles, comma-separated.")
+    Enable(*) {
+        apps.Enabled := pick.Enabled := ddl.Value > 1
+    }
+    ddl.OnEvent("Change", Enable)
+    pick.OnEvent("Click", (*) => RunningProgramsMenu((n) => AppendApp(apps, n)))
+    Enable()
+    mode := (*) => AppsModes[ddl.Value]
+    list := (*) => ddl.Value = 1 ? "" : Trim(apps.Value)
+    return {mode: mode, list: list,
+        key: (*) => ContextKey(Map("appsMode", mode(), "apps", list())),
+        problem: (*) => ddl.Value > 1 && list() = "" ? "List the programs it works in, or choose All programs." : ""}
+}
+
+; Why an item can't have this hotkey, "" when it can. ctx: its "works in" rule;
+; self: the item, which may keep the hotkey it has.
+HotkeyProblem(k, ctx, self) {
+    try Hotkey("$" RegExReplace(k, "^[~*$]+"), (*) => 0, "Off")
+    catch as err
+        return "'" k "' is not a hotkey UltraKeys understands (" err.Message ")."
+    for o in Cfg["shortcuts"]
+        if o != self && o["hotkey"] = k && ContextKey(o) = ctx
+            return HotkeyText(k) " is already used by '" o["name"] "'."
+    for o in Cfg["macros"]
+        if o != self && o["hotkey"] = k && ContextKey(o) = ctx
+            return HotkeyText(k) " already plays the macro '" o["name"] "'."
+    if ctx = "" {
+        for s, what in Map("clipHotkey", "opens clipboard history", "snippetHotkey", "opens the snippet list",
+            "macroHotkey", "records a macro")
+            if Setting(s) = k
+                return HotkeyText(k) " already " what "."
+        for m in Cfg["menus"]
+            if m["hotkey"] = k
+                return HotkeyText(k) " already opens the menu '" m["name"] "'."
+    }
+    return ""
+}
+
+; One editor for all lists but macros: the trigger (abbreviation, hotkey, gesture or
 ; submenu), a name, where it works, and the action.
 ItemEditor(kind, idx) {
     global GesturePad
@@ -608,18 +668,7 @@ ItemEditor(kind, idx) {
     ; --- Name and where it works
     d.AddText("xm y+14", kind = "snippets" ? "Description - optional, shown in lists:" : "Name:")
     name := d.AddEdit("xm w560", item["name"])
-    d.AddText("xm y+14", "Works in:")
-    where := d.AddDropDownList("xm w170 AltSubmit", AppsModeNames)
-    where.Value := IndexOf(AppsModes, item["appsMode"], 1)
-    apps := d.AddEdit("x+8 yp w282", item["apps"])
-    pick := d.AddButton("x+8 yp-1 w92", "Running...")
-    d.AddText("xm w560 cGray", "Program names (chrome, excel.exe) or words from window titles, comma-separated.")
-    ShowWhere(*) {
-        apps.Enabled := pick.Enabled := where.Value > 1
-    }
-    where.OnEvent("Change", ShowWhere)
-    pick.OnEvent("Click", (*) => RunningProgramsMenu((n) => AppendApp(apps, n)))
-    ShowWhere()
+    where := WhereFields(d, item, "Works in:")
 
     ; --- Action
     d.AddText("xm y+14", "Action:")
@@ -642,7 +691,7 @@ ItemEditor(kind, idx) {
     value := item["value"]
     switch curType {
         case "text": textBox.Value := value
-        case "window", "app": ; set by ShowType
+        case "window", "macro", "app": ; set by ShowType
         default: line.Value := value
     }
     typeDdl.OnEvent("Change", (*) => ShowType())
@@ -657,13 +706,15 @@ ItemEditor(kind, idx) {
         browse.Visible := t = "run"
         textBox.Visible := addField.Visible := t = "text"
         hint.Move(, , t = "text" ? 460 : 560)
-        cmd.Visible := t = "window" || t = "app"
+        cmd.Visible := t = "window" || t = "macro" || t = "app"
         if cmd.Visible {
-            lists := t = "window" ? [WindowCmds, WindowCmdNames] : AppCmdList()
+            lists := t = "window" ? [WindowCmds, WindowCmdNames] : t = "macro" ? MacroList() : AppCmdList()
             cmd.Delete()
             cmd.Add(lists[2])
             ; "menu" (0.1.0) meant the first menu.
-            cmd.Value := IndexOf(lists[1], initial = "menu" && Cfg["menus"].Length ? "menu:" Cfg["menus"][1]["name"] : initial, 1)
+            cmd.Value := IndexOf(lists[1], initial = "menu" && Cfg["menus"].Length ? "menu:" Cfg["menus"][1]["name"] : initial,
+                ; A deleted macro shows as none rather than as some other one.
+                t = "macro" && (initial != "" || !lists[1].Length) ? 0 : 1)
         }
         if t = "text" {
             opt.Text := "{Enter}, {Tab} and the like are keys"
@@ -680,6 +731,8 @@ ItemEditor(kind, idx) {
                 . "Add field puts in boxes, lists and dates to fill in when it's inserted.",
             "keys", "AutoHotkey Send syntax: ^c is Ctrl+C, !{Left} Alt+Left, #d Win+D, {F5}, {Enter}, {Tab 3}.",
             "window", "Acts on the active window" (kind = "gestures" ? " - for a gesture, the one you drew on." : "."),
+            "macro", Cfg["macros"].Length ? "Macros are recorded and edited on the Macros tab."
+                : "There are no macros yet. Record one on the Macros tab first.",
             "app", "")[t]
         ; OK and Cancel go under whichever value box shows, and the dialog fits them.
         shown := textBox.Visible ? textBox : cmd.Visible ? cmd : line
@@ -712,11 +765,9 @@ ItemEditor(kind, idx) {
     Save(*) {
         t := ActionTypes[typeDdl.Value]
         k := Trim(key.Value)
-        mode := AppsModes[where.Value]
-        appList := Trim(apps.Value)
-        if mode != "all" && appList = ""
-            return EditorError(d, "List the programs it works in, or choose All programs.")
-        ctx := ContextKey(Map("appsMode", mode, "apps", appList))
+        if (why := where.problem()) != ""
+            return EditorError(d, why)
+        ctx := where.key()
 
         switch kind {
             case "snippets":
@@ -730,21 +781,8 @@ ItemEditor(kind, idx) {
             case "shortcuts":
                 if k = ""
                     return EditorError(d, "Set the hotkey: click Record and press it, or type it.")
-                try Hotkey("$" RegExReplace(k, "^[~*$]+"), (*) => 0, "Off")
-                catch as err
-                    return EditorError(d, "'" k "' is not a hotkey UltraKeys understands (" err.Message ").")
-                for i, o in Cfg["shortcuts"]
-                    if i != idx && o["hotkey"] = k && ContextKey(o) = ctx
-                        return EditorError(d, HotkeyText(k) " is already used by '" o["name"] "'.")
-                if ctx = "" {
-                    for s in ["clipHotkey", "snippetHotkey"]
-                        if Setting(s) = k
-                            return EditorError(d, HotkeyText(k) " already opens "
-                                . (s = "clipHotkey" ? "clipboard history." : "the snippet list."))
-                    for m in Cfg["menus"]
-                        if m["hotkey"] = k
-                            return EditorError(d, HotkeyText(k) " already opens the menu '" m["name"] "'.")
-                }
+                if (why := HotkeyProblem(k, ctx, item)) != ""
+                    return EditorError(d, why)
             case "gestures":
                 k := GestureNormalize(k)
                 if k = ""
@@ -761,13 +799,15 @@ ItemEditor(kind, idx) {
         switch t {
             case "text": v := NormalizeNewlines(textBox.Value)
             case "window": v := WindowCmds[cmd.Value]
+            case "macro": v := cmd.Value ? MacroList()[1][cmd.Value] : ""
             case "app": v := AppCmdList()[1][cmd.Value]
             default: v := Trim(line.Value)
         }
         if v = ""
-            return EditorError(d, t = "text" ? "Type the text to insert." : t = "run" ? "Type or browse for what to run." : "Type the keys to send.")
+            return EditorError(d, t = "text" ? "Type the text to insert." : t = "run" ? "Type or browse for what to run."
+                : t = "macro" ? "Choose a macro. They are recorded on the Macros tab." : "Type the keys to send.")
         if n = "" && kind != "snippets"
-            n := t = "window" || t = "app" ? ActionSummary(t, v) : Preview(v, 40)
+            n := cmd.Visible ? ActionSummary(t, v) : Preview(v, 40)
 
         it := idx ? item : ItemDefaults(kind)
         switch kind {
@@ -785,8 +825,8 @@ ItemEditor(kind, idx) {
         it["type"] := t
         it["value"] := v
         it["sendKeys"] := t = "text" ? opt.Value : 0
-        it["appsMode"] := mode
-        it["apps"] := mode = "all" ? "" : appList
+        it["appsMode"] := where.mode()
+        it["apps"] := where.list()
         if !idx {
             ; A new menu item goes below the selected one.
             if kind = "menu" && (sel := ListSelected("menu")) {
@@ -905,15 +945,15 @@ ImportConfig() {
     for m in incoming["menus"]
         menuItems += m["items"].Length
     counts := incoming["snippets"].Length " snippets, " incoming["shortcuts"].Length " shortcuts, "
-        . incoming["menus"].Length " menus (" menuItems " items), " incoming["gestures"].Length " gestures and "
-        . incoming["autocorrect"].Length " typos"
+        . incoming["menus"].Length " menus (" menuItems " items), " incoming["gestures"].Length " gestures, "
+        . Plural(incoming["macros"].Length, "macro") " and " incoming["autocorrect"].Length " typos"
     answer := MsgBox("The file has " counts ".`n`nYes: add them to what you have (a menu with the same name as one of "
         . "yours gets its items added).`nNo: replace your whole setup (settings included) with it.", AppName,
         "YesNoCancel Icon? Owner" SetGui.Hwnd)
     if answer = "Cancel"
         return
     if answer = "Yes" {
-        for kind in ["snippets", "shortcuts", "gestures"]
+        for kind in ["snippets", "shortcuts", "gestures", "macros"]
             for item in incoming[kind]
                 Cfg[kind].Push(item)
         for m in incoming["menus"] {
